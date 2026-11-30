@@ -16,7 +16,7 @@ import type { ClientRemote } from '@deepseek-ai/dsh-api-gateway/client';
 import type { BoundActions } from '@deepseek-ai/dsh-client-store';
 import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit';
 import type { SessionId } from '@deepseek-ai/dsh-session/types';
-import type { ZhihuCollectQuery, ZhihuCollectResult, ZhihuCollectionsResult, ZhihuCommentsResult, ZhihuFeedRow, ZhihuReadItem, ZhihuVoteQuery, ZhihuVoteResult } from '@deepseek-ai/dsh-zhihu-plugin/types';
+import type { ZhihuCollectQuery, ZhihuCollectResult, ZhihuCollectionRow, ZhihuCollectionsResult, ZhihuCommentsResult, ZhihuFeedRow, ZhihuReadItem, ZhihuVoteQuery, ZhihuVoteResult } from '@deepseek-ai/dsh-zhihu-plugin/types';
 import type { ZhihuPageOutcome } from './zhihu-page-face.ts';
 import type { ZhihuAskOutcome } from './zhihu-ask.ts';
 import type { ZhihuPanelSegment, ZhihuPanelStore } from './zhihu-panel-store.ts';
@@ -71,6 +71,12 @@ export interface ZhihuPanelInjected {
      * @returns the membership the call left, or the refusal.
      */
     collect(query: ZhihuCollectQuery): Promise<ZhihuPageOutcome<ZhihuCollectResult>>;
+    /**
+     * Create one private collection on the reader's own account.
+     * @param title - the title the reader typed.
+     * @returns the collection that now exists, or the refusal.
+     */
+    createCollection(title: string): Promise<ZhihuPageOutcome<ZhihuCollectionRow>>;
     /**
      * Draft a conversation about the open row into a Workspace session.
      * @param row - the row the reader has open.

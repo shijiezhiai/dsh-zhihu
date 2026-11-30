@@ -3,7 +3,7 @@
 // markup, so a row reads the same wherever it is opened.
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
-import { Button, MarkdownText, Menu, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Input, MarkdownText, Menu, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { MarkdownLabels } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { RemoteFailure } from '@deepseek-ai/dsh-api-remotes/client'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
@@ -522,6 +522,9 @@ interface ZhihuCollectState {
 /** Menu id that names no collection, so a row with nothing to pick still closes the menu. */
 const NO_COLLECTION = ''
 
+/** Menu id that asks for a new collection instead of picking one of the listed ones. */
+const NEW_COLLECTION = 'new'
+
 /**
  * Render the collection control of one opened row: a button that files the row into one of the
  * reader's collections, and takes it out again when that same collection is picked twice.
@@ -533,16 +536,20 @@ const NO_COLLECTION = ''
  * @param props.t - copy of the Zhihu namespace.
  * @param props.collections - lists the reader's own collections.
  * @param props.collect - adds the row to a collection or removes it again.
+ * @param props.create - creates a collection and files the row into it; omitted where the seat cannot write.
  * @returns the button, its menu of collections, and any refusal.
  */
-function ZhihuCollect({ kind, id, t, collections, collect }: {
+function ZhihuCollect({ kind, id, t, collections, collect, create }: {
   readonly kind: ZhihuCollectQuery['kind']
   readonly id: string
   readonly t: ZhihuTranslate
   readonly collections: () => Promise<ZhihuPageOutcome<ZhihuCollectionsResult>>
   readonly collect: (query: ZhihuCollectQuery) => Promise<ZhihuPageOutcome<ZhihuCollectResult>>
+  readonly create?: ((title: string) => Promise<ZhihuPageOutcome<ZhihuCollectionRow>>) | undefined
 }): ReactNode {
   const [open, setOpen] = useState(false)
+  const [naming, setNaming] = useState(false)
+  const [name, setName] = useState('')
   const [list, setList] = useState<ZhihuCollectionList>({ status: 'idle', items: [] })
   const [state, setState] = useState<ZhihuCollectState>({ busy: false })
   // The list is asked for once per opening: the request settles after the effect ran, so its own
@@ -584,9 +591,36 @@ function ZhihuCollect({ kind, id, t, collections, collect }: {
       setState({ busy: false, ...(outcome.value.collected && picked !== undefined ? { saved: picked } : {}) })
     })
   }
-  const items = list.items.length === 0
+  /**
+   * Create the named collection and file the row into it: the reader asked for both, and a new
+   * collection holding nothing would leave them to pick it again.
+   */
+  const createNamed = (): void => {
+    const title = name.trim()
+    if (state.busy || title.length === 0 || create === undefined) return
+    setState({ busy: true, ...(state.saved === undefined ? {} : { saved: state.saved }) })
+    void create(title).then((outcome) => {
+      if (!outcome.ok) {
+        setState({ busy: false, ...(state.saved === undefined ? {} : { saved: state.saved }), failure: outcome.failure })
+        return
+      }
+      const made = outcome.value
+      setList(previous => ({ status: 'ready', items: [...previous.items, made] }))
+      setNaming(false)
+      setName('')
+      void collect({ kind, id, collectionId: made.id, collected: true }).then((filed) => {
+        if (!filed.ok) {
+          setState({ busy: false, saved: made, failure: filed.failure })
+          return
+        }
+        setState({ busy: false, ...(filed.value.collected ? { saved: made } : {}) })
+      })
+    })
+  }
+  const listed = list.items.length === 0
     ? [{ id: NO_COLLECTION, label: list.status === 'loading' ? t('card.loading') : t('read.noCollections') }]
     : list.items.map(item => ({ id: item.id, label: item.title }))
+  const items = create === undefined ? listed : [...listed, { id: NEW_COLLECTION, label: t('read.newCollection') }]
   return (
     <>
       <Menu
@@ -596,6 +630,10 @@ function ZhihuCollect({ kind, id, t, collections, collect }: {
         selectedId={state.saved?.id}
         onSelect={(collectionId) => {
           setOpen(false)
+          if (collectionId === NEW_COLLECTION) {
+            setNaming(true)
+            return
+          }
           if (collectionId !== NO_COLLECTION) pick(collectionId)
         }}
         portal
@@ -613,6 +651,46 @@ function ZhihuCollect({ kind, id, t, collections, collect }: {
           </Button>
         )}
       />
+      {naming && (
+        <span className={css.naming}>
+          <Input
+            value={name}
+            aria-label={t('read.collectionName')}
+            placeholder={t('read.collectionName')}
+            maxLength={50}
+            disabled={state.busy}
+            onChange={(event) => { setName(event.target.value) }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                createNamed()
+                return
+              }
+              if (event.key === 'Escape') {
+                event.preventDefault()
+                setNaming(false)
+                setName('')
+              }
+            }}
+          />
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={state.busy || name.trim().length === 0}
+            onClick={createNamed}
+          >
+            {t('read.createCollection')}
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={state.busy}
+            onClick={() => { setNaming(false); setName('') }}
+          >
+            {t('read.cancel')}
+          </Button>
+        </span>
+      )}
       {state.failure !== undefined && <span className={css.writeFailure}>{zhihuPanelFailureLine(t, state.failure)}</span>}
     </>
   )
@@ -629,10 +707,11 @@ function ZhihuCollect({ kind, id, t, collections, collect }: {
  * @param props.onVote - casts the reader's own upvote; omitted where the seat cannot write one.
  * @param props.onCollections - lists the reader's own collections; omitted where the seat cannot write.
  * @param props.onCollect - files the row into a collection; omitted where the seat cannot write.
+ * @param props.onCreateCollection - creates a collection of the reader's account; omitted where the seat cannot write.
  * @returns the opened row.
  */
 export function ZhihuOpenedContent<R extends ZhihuFeedRow>({
-  state, t, onRetry, onAsk, onComments, onReplies, onVote, onCollections, onCollect,
+  state, t, onRetry, onAsk, onComments, onReplies, onVote, onCollections, onCollect, onCreateCollection,
 }: {
   readonly state: ZhihuOpenedRow<R>
   readonly t: ZhihuTranslate
@@ -643,6 +722,7 @@ export function ZhihuOpenedContent<R extends ZhihuFeedRow>({
   readonly onVote?: (query: ZhihuVoteQuery) => Promise<ZhihuPageOutcome<ZhihuVoteResult>>
   readonly onCollections?: () => Promise<ZhihuPageOutcome<ZhihuCollectionsResult>>
   readonly onCollect?: (query: ZhihuCollectQuery) => Promise<ZhihuPageOutcome<ZhihuCollectResult>>
+  readonly onCreateCollection?: (title: string) => Promise<ZhihuPageOutcome<ZhihuCollectionRow>>
 }): ReactNode {
   const collectable = onCollections !== undefined && onCollect !== undefined && state.row.kind !== 'question'
     ? state.row.kind
@@ -695,6 +775,7 @@ export function ZhihuOpenedContent<R extends ZhihuFeedRow>({
               t={t}
               collections={onCollections}
               collect={onCollect}
+              create={onCreateCollection}
             />
           )}
         </p>

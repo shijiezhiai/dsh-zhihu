@@ -6,8 +6,9 @@ import { ZhihuError } from '../service/index.ts'
 import type { ZhihuErrorCode, ZhihuFeedRequest, ZhihuReadRequest } from '../service/index.ts'
 import { credentialRef } from '@deepseek-ai/dsh-credentials'
 import type {
-  ZhihuClientSettings, ZhihuCollectQuery, ZhihuCollectResult, ZhihuCollectionsQuery, ZhihuCollectionsResult,
-  ZhihuCommentsQuery, ZhihuCommentsResult, ZhihuExportQuery, ZhihuExportResult,
+  ZhihuClientSettings, ZhihuCollectQuery, ZhihuCollectResult, ZhihuCollectionRow, ZhihuCollectionsQuery,
+  ZhihuCollectionsResult, ZhihuCommentsQuery, ZhihuCommentsResult, ZhihuCreateCollectionQuery,
+  ZhihuExportQuery, ZhihuExportResult,
   ZhihuFailureTarget, ZhihuFeedQuery, ZhihuFeedResult, ZhihuFeedSort, ZhihuFeedTimeWindow,
   ZhihuReadItem, ZhihuReadQuery, ZhihuRemoteFailureCode, ZhihuRepliesQuery,
   ZhihuSearchQuery, ZhihuSearchResult, ZhihuSyncDocument, ZhihuSyncReadResult, ZhihuSyncSaveResult,
@@ -305,6 +306,28 @@ export default class ZhihuController extends TypertRemoteService {
     try {
       const items = await this.ctx.zhihu.collections({ limit: Math.min(limit, this.config.maxLimit) })
       return { items: items.map(({ id, title, itemCount }) => ({ id, title, itemCount })) }
+    } catch (error) {
+      const failure = seamFailure(error, 'collections')
+      if (failure === undefined) throw error
+      throw failure
+    }
+  }
+
+  /**
+   * Create one private collection on the reader's account. Like a collection change this writes to
+   * the reader's account, so only a reader action reaches it: no tool of this plugin creates one.
+   * @param request - the title the reader typed.
+   * @returns the collection that now exists on the account.
+   */
+  @Remote
+  async createCollection(request: ZhihuCreateCollectionQuery): Promise<ZhihuCollectionRow> {
+    const title = request.title.trim()
+    if (title.length === 0) {
+      throw new RemoteError('gateway/bad-request', 'title must not be empty', {})
+    }
+    try {
+      const created = await this.ctx.zhihu.createCollection({ title })
+      return { id: created.id, title: created.title, itemCount: created.itemCount }
     } catch (error) {
       const failure = seamFailure(error, 'collections')
       if (failure === undefined) throw error

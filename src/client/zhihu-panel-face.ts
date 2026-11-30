@@ -20,7 +20,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type {} from '@deepseek-ai/dsh-zhihu-plugin/remote'
 import { RemoteError } from '@deepseek-ai/dsh-typert-protocol'
 import type {
-  ZhihuCollectQuery, ZhihuCollectResult, ZhihuCollectionsResult,
+  ZhihuCollectQuery, ZhihuCollectResult, ZhihuCollectionRow, ZhihuCollectionsResult,
   ZhihuCommentsResult, ZhihuFeedRow, ZhihuReadItem, ZhihuVoteQuery, ZhihuVoteResult,
 } from '@deepseek-ai/dsh-zhihu-plugin/types'
 import type { ZhihuPageOutcome } from './zhihu-page-face.ts'
@@ -81,6 +81,13 @@ export interface ZhihuPanelInjected {
    * @returns the membership the call left, or the refusal.
    */
   collect(query: ZhihuCollectQuery): Promise<ZhihuPageOutcome<ZhihuCollectResult>>
+
+  /**
+   * Create one private collection on the reader's own account.
+   * @param title - the title the reader typed.
+   * @returns the collection that now exists, or the refusal.
+   */
+  createCollection(title: string): Promise<ZhihuPageOutcome<ZhihuCollectionRow>>
   /**
    * Draft a conversation about the open row into a Workspace session.
    * @param row - the row the reader has open.
@@ -273,6 +280,22 @@ export function zhihuPanelFace(
           })
         }
         return remote.collect(query).then(result => result.ok
+          ? { ok: true, value: result.value }
+          : { ok: false, failure: result.error })
+      },
+      createCollection(title) {
+        const remote = resolveRemote()
+        if (remote === undefined) {
+          return Promise.resolve({
+            ok: false,
+            failure: new RemoteError(
+              'zhihu/unavailable',
+              'The Zhihu Remote namespace is not mounted on this Client',
+              { kind: 'collections' },
+            ),
+          })
+        }
+        return remote.createCollection({ title }).then(result => result.ok
           ? { ok: true, value: result.value }
           : { ok: false, failure: result.error })
       },

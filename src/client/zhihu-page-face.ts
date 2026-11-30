@@ -11,7 +11,7 @@ import type { RemoteFailure } from '@deepseek-ai/dsh-api-remotes/client'
 // Type-only: pulls the generated 'zhihu' TypertRemoteNamespaceMap merge.
 import type {} from '@deepseek-ai/dsh-zhihu-plugin/remote'
 import type {
-  ZhihuClientSettings, ZhihuCollectQuery, ZhihuCollectResult, ZhihuCollectionsResult,
+  ZhihuClientSettings, ZhihuCollectQuery, ZhihuCollectResult, ZhihuCollectionRow, ZhihuCollectionsResult,
   ZhihuCommentsResult, ZhihuExportQuery, ZhihuExportResult, ZhihuFailureTarget,
   ZhihuFeedQuery, ZhihuFeedResult, ZhihuFeedRow, ZhihuFeedSort, ZhihuFeedTimeWindow, ZhihuReadItem,
   ZhihuSearchQuery,
@@ -99,6 +99,13 @@ export interface ZhihuPageFace {
    * @returns the membership the call left, or the refusal.
    */
   collect(query: ZhihuCollectQuery): Promise<ZhihuPageOutcome<ZhihuCollectResult>>
+
+  /**
+   * Create one private collection on the reader's own account.
+   * @param title - the title the reader typed.
+   * @returns the collection that now exists, or the refusal.
+   */
+  createCollection(title: string): Promise<ZhihuPageOutcome<ZhihuCollectionRow>>
   /**
    * Read the deployment settings this page applies. A Client whose Host publishes no namespace, or
    * a refused call, leaves the page on its own cap, so this reports no failure of its own.
@@ -213,6 +220,12 @@ export function zhihuPageFace(resolveRemote: () => ClientRemote['zhihu'] | undef
       const remote = resolveRemote()
       if (remote === undefined) return unavailable(query.kind)
       const result = await remote.collect(query)
+      return result.ok ? { ok: true, value: result.value } : { ok: false, failure: result.error }
+    },
+    async createCollection(title) {
+      const remote = resolveRemote()
+      if (remote === undefined) return unavailable('collections')
+      const result = await remote.createCollection({ title })
       return result.ok ? { ok: true, value: result.value } : { ok: false, failure: result.error }
     },
     async settings() {

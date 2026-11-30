@@ -304,6 +304,15 @@ export interface ZhihuCollectionsRequest {
 }
 
 /**
+ * One collection to create on the reader's own account. It changes state there, so only a reader
+ * action sends one: no tool of this plugin creates one.
+ */
+export interface ZhihuCreateCollectionRequest {
+  /** Title the reader typed; the new collection is private until they share it. */
+  readonly title: string
+}
+
+/**
  * One change to a collection of the reader's own account. It changes state there, so only a reader
  * action sends one: no tool of this plugin collects.
  */
@@ -385,6 +394,14 @@ export interface ZhihuProvider {
    * @returns the membership the call left.
    */
   collect(request: ZhihuCollectRequest, signal?: AbortSignal): Promise<ZhihuCollectResult>
+
+  /**
+   * Create one private collection on the reader's account.
+   * @param request - the title the reader typed.
+   * @param signal - cancellation of the call; a provider must stop its own work when it aborts.
+   * @returns the collection the payload named.
+   */
+  createCollection(request: ZhihuCreateCollectionRequest, signal?: AbortSignal): Promise<ZhihuCollection>
 
   /**
    * Cast or withdraw the reader's upvote on one answer or article.

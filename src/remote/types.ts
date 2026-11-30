@@ -207,6 +207,12 @@ export interface ZhihuCollectionsResult {
   readonly items: readonly ZhihuCollectionRow[]
 }
 
+/** One collection to create on the reader's own account. */
+export interface ZhihuCreateCollectionQuery {
+  /** Title the reader typed; the new collection is private until they share it. */
+  readonly title: string
+}
+
 /** One change to a collection of the reader's own account. */
 export interface ZhihuCollectQuery {
   /** Content kind the change applies to; a question is followed rather than collected. */

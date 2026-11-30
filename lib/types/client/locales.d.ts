@@ -31,6 +31,10 @@ export declare const en: {
     'read.collect': string;
     'read.collected': string;
     'read.noCollections': string;
+    'read.newCollection': string;
+    'read.collectionName': string;
+    'read.createCollection': string;
+    'read.cancel': string;
     'comments.heading': string;
     'comments.count': string;
     'comments.empty': string;

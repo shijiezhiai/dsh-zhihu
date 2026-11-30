@@ -2,6 +2,12 @@
 
 Every tag publishes the prebuilt tarball the plugin-market entry installs, at `https://github.com/shijiezhiai/dsh-zhihu/releases/download/v<version>/dsh-zhihu.tgz`; the asset name stays `dsh-zhihu.tgz`, so a version is identified by its URL.
 
+## 1.22.0
+
+### Added
+
+- The collection menu can create the collection the reader names and file the open row into it in the same step. A created collection is private, takes no description, and answers with its id before the row is filed, so the new collection appears in the list this menu already read and the button reports the row as collected.
+
 ## 1.21.1
 
 ### Fixed

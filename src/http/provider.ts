@@ -15,6 +15,7 @@ import {
   type ZhihuCommentsPage,
   type ZhihuCommentsRequest,
   type ZhihuContentKind,
+  type ZhihuCreateCollectionRequest,
   type ZhihuFeedItem,
   type ZhihuFeedPage,
   type ZhihuFeedRequest,
@@ -34,6 +35,7 @@ import { capText, toPlainText, toSearchText } from './html.ts'
 import { toMarkdown } from './markdown.ts'
 import type {
   ZhihuAnswer,
+  ZhihuCollectionCreatedWire,
   ZhihuCollectionWire,
   ZhihuCommentRow,
   ZhihuHotItem,
@@ -276,6 +278,22 @@ export class ZhihuHttpProvider implements ZhihuProvider {
     if (request.collected) await this.options.transport.post<unknown>(collectionAddUrl(request), undefined, signal)
     else await this.options.transport.delete<unknown>(collectionRemoveUrl(request), signal)
     return { collected: request.collected }
+  }
+
+  /**
+   * Create one private collection on the reader's account. The endpoint answers with the new
+   * collection wrapped in a `collection` member, which is where its id comes from.
+   * @param request - the title the reader typed.
+   * @param signal - cancellation of the call.
+   * @returns the collection the payload named.
+   */
+  async createCollection(request: ZhihuCreateCollectionRequest, signal?: AbortSignal): Promise<ZhihuCollection> {
+    const body = await this.options.transport.post<ZhihuCollectionCreatedWire>(
+      COLLECTIONS_URL, JSON.stringify({ title: request.title, is_public: false }), signal,
+    )
+    const created = body.collection
+    if (created?.id === undefined) throw new ZhihuError('the collection endpoint named no collection id', 'ZHIHU_BAD_RESPONSE')
+    return { id: String(created.id), title: created.title ?? request.title, itemCount: created.item_count ?? 0 }
   }
 
   /**
@@ -528,6 +546,12 @@ function commentUrl(kind: ZhihuContentKind, id: string, limit: number): string {
  * @returns the absolute request URL.
  */
 const OWNER_URL = `${API_ROOT}/api/v4/me`
+
+/**
+ * Address the collections of the reader's own account, for the collection a reader creates there.
+ * @returns the absolute request URL.
+ */
+const COLLECTIONS_URL = `${API_ROOT}/api/v4/collections`
 
 /**
  * Address the collections of one account.

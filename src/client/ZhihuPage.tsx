@@ -946,6 +946,9 @@ export function ZhihuPage(
     [face],
   )
 
+  /** Create a collection of the reader's own account, for the menu's new-collection form. */
+  const createCollection = useCallback((title: string) => face.createCollection(title), [face])
+
   /** Drop the panel's reference; the discussion Session and its transcript stay. */
   const release = useCallback(() => {
     held.current?.release()
@@ -1332,6 +1335,7 @@ export function ZhihuPage(
                 onVote={castVote}
                 onCollections={loadCollections}
                 onCollect={castCollect}
+                onCreateCollection={createCollection}
               />
             </div>
           )

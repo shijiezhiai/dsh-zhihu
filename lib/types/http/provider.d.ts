@@ -4,7 +4,7 @@
  * link is built from a lossless id.
  * @module @deepseek-ai/dsh-zhihu-plugin/http/provider
  */
-import { type ZhihuCollectRequest, type ZhihuCollectResult, type ZhihuCollection, type ZhihuCollectionsRequest, type ZhihuCommentsPage, type ZhihuCommentsRequest, type ZhihuFeedPage, type ZhihuFeedRequest, type ZhihuProvider, type ZhihuReadRequest, type ZhihuReadResult, type ZhihuRepliesRequest, type ZhihuSearchPage, type ZhihuSearchRequest, type ZhihuVoteRequest, type ZhihuVoteResult } from '../service/index.ts';
+import { type ZhihuCollectRequest, type ZhihuCollectResult, type ZhihuCollection, type ZhihuCollectionsRequest, type ZhihuCommentsPage, type ZhihuCommentsRequest, type ZhihuCreateCollectionRequest, type ZhihuFeedPage, type ZhihuFeedRequest, type ZhihuProvider, type ZhihuReadRequest, type ZhihuReadResult, type ZhihuRepliesRequest, type ZhihuSearchPage, type ZhihuSearchRequest, type ZhihuVoteRequest, type ZhihuVoteResult } from '../service/index.ts';
 import type { ZhihuTransport } from './types.ts';
 /** Construction inputs for {@link ZhihuHttpProvider}. */
 export interface ZhihuHttpProviderOptions {
@@ -113,6 +113,14 @@ export declare class ZhihuHttpProvider implements ZhihuProvider {
      * @returns the membership the call left.
      */
     collect(request: ZhihuCollectRequest, signal?: AbortSignal): Promise<ZhihuCollectResult>;
+    /**
+     * Create one private collection on the reader's account. The endpoint answers with the new
+     * collection wrapped in a `collection` member, which is where its id comes from.
+     * @param request - the title the reader typed.
+     * @param signal - cancellation of the call.
+     * @returns the collection the payload named.
+     */
+    createCollection(request: ZhihuCreateCollectionRequest, signal?: AbortSignal): Promise<ZhihuCollection>;
     /**
      * Cast or withdraw the reader's upvote. Zhihu takes the state to hold rather than a toggle, so
      * sending the same vote twice leaves the account where it already was.

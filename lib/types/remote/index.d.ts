@@ -2,7 +2,7 @@
 import { Context } from '@deepseek-ai/cordis';
 import z from '@deepseek-ai/schemastery';
 import { TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol';
-import type { ZhihuClientSettings, ZhihuCollectQuery, ZhihuCollectResult, ZhihuCollectionsQuery, ZhihuCollectionsResult, ZhihuCommentsQuery, ZhihuCommentsResult, ZhihuExportQuery, ZhihuExportResult, ZhihuFeedQuery, ZhihuFeedResult, ZhihuReadItem, ZhihuReadQuery, ZhihuRepliesQuery, ZhihuSearchQuery, ZhihuSearchResult, ZhihuSyncDocument, ZhihuSyncReadResult, ZhihuSyncSaveResult, ZhihuVoteQuery, ZhihuVoteResult } from './types.ts';
+import type { ZhihuClientSettings, ZhihuCollectQuery, ZhihuCollectResult, ZhihuCollectionRow, ZhihuCollectionsQuery, ZhihuCollectionsResult, ZhihuCommentsQuery, ZhihuCommentsResult, ZhihuCreateCollectionQuery, ZhihuExportQuery, ZhihuExportResult, ZhihuFeedQuery, ZhihuFeedResult, ZhihuReadItem, ZhihuReadQuery, ZhihuRepliesQuery, ZhihuSearchQuery, ZhihuSearchResult, ZhihuSyncDocument, ZhihuSyncReadResult, ZhihuSyncSaveResult, ZhihuVoteQuery, ZhihuVoteResult } from './types.ts';
 export type * from './types.ts';
 declare module '@deepseek-ai/cordis' {
     interface Context {
@@ -90,6 +90,13 @@ export default class ZhihuController extends TypertRemoteService {
      * @returns the collections of the reader's own account, in the order Zhihu lists them.
      */
     collections(request: ZhihuCollectionsQuery): Promise<ZhihuCollectionsResult>;
+    /**
+     * Create one private collection on the reader's account. Like a collection change this writes to
+     * the reader's account, so only a reader action reaches it: no tool of this plugin creates one.
+     * @param request - the title the reader typed.
+     * @returns the collection that now exists on the account.
+     */
+    createCollection(request: ZhihuCreateCollectionQuery): Promise<ZhihuCollectionRow>;
     /**
      * Add one answer or article to a collection of the reader, or take it out again. This call changes
      * the reader's Zhihu account, so only a reader action reaches it: no tool of this plugin collects.

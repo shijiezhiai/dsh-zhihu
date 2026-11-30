@@ -65,6 +65,11 @@ export interface ZhihuCollectionWire {
     /** Number of items the collection holds. */
     readonly item_count?: number;
 }
+/** The answer of a collection created on the reader's account. */
+export interface ZhihuCollectionCreatedWire {
+    /** The new collection; absent when the API answers with an error object instead. */
+    readonly collection?: ZhihuCollectionWire;
+}
 /** A body carrying a `data` array, shared by feeds, search, and comments. */
 export interface ZhihuListBody<T> {
     /** Page of items; absent when the API answers with an error object instead. */

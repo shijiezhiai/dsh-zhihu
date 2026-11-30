@@ -127,6 +127,15 @@
   font-size: var(--dsw-font-xs-13);
 }
 
+/* The new-collection form sits in the author line, so it wraps rather than widening the row. */
+.naming {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+}
+
 .comments {
   display: flex;
   flex-direction: column;

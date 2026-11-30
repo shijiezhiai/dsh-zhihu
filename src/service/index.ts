@@ -16,6 +16,7 @@ import type {
   ZhihuCollectionsRequest,
   ZhihuCommentsPage,
   ZhihuCommentsRequest,
+  ZhihuCreateCollectionRequest,
   ZhihuErrorCode,
   ZhihuFeedPage,
   ZhihuFeedRequest,
@@ -39,6 +40,7 @@ export type {
   ZhihuCommentsPage,
   ZhihuCommentsRequest,
   ZhihuContentKind,
+  ZhihuCreateCollectionRequest,
   ZhihuErrorCode,
   ZhihuFeedItem,
   ZhihuFeedKind,
@@ -238,6 +240,16 @@ export class ZhihuService extends Service {
    */
   async collect(request: ZhihuCollectRequest, signal?: AbortSignal): Promise<ZhihuCollectResult> {
     return await this.selectProvider().collect(request, signal)
+  }
+
+  /**
+   * Create one private collection on the reader's account through the selected provider.
+   * @param request - the title the reader typed.
+   * @param signal - cancellation of the call.
+   * @returns the collection the payload named.
+   */
+  async createCollection(request: ZhihuCreateCollectionRequest, signal?: AbortSignal): Promise<ZhihuCollection> {
+    return await this.selectProvider().createCollection(request, signal)
   }
 
   /**

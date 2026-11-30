@@ -4,13 +4,14 @@ import type {
   TypertRemoteInfo,
   TypertRemoteMethod,
 } from '@deepseek-ai/dsh-typert-protocol'
-import type { ZhihuClientSettings, ZhihuCollectionsQuery, ZhihuCollectionsResult, ZhihuCollectQuery, ZhihuCollectResult, ZhihuCommentsQuery, ZhihuCommentsResult, ZhihuExportQuery, ZhihuExportResult, ZhihuFeedQuery, ZhihuFeedResult, ZhihuReadItem, ZhihuReadQuery, ZhihuRepliesQuery, ZhihuSearchQuery, ZhihuSearchResult, ZhihuSyncDocument, ZhihuSyncReadResult, ZhihuSyncSaveResult, ZhihuVoteQuery, ZhihuVoteResult } from '@mayangyang/dsh-zhihu/types'
+import type { ZhihuClientSettings, ZhihuCollectionRow, ZhihuCollectionsQuery, ZhihuCollectionsResult, ZhihuCollectQuery, ZhihuCollectResult, ZhihuCommentsQuery, ZhihuCommentsResult, ZhihuCreateCollectionQuery, ZhihuExportQuery, ZhihuExportResult, ZhihuFeedQuery, ZhihuFeedResult, ZhihuReadItem, ZhihuReadQuery, ZhihuRepliesQuery, ZhihuSearchQuery, ZhihuSearchResult, ZhihuSyncDocument, ZhihuSyncReadResult, ZhihuSyncSaveResult, ZhihuVoteQuery, ZhihuVoteResult } from '@mayangyang/dsh-zhihu/types'
 
 declare module '@deepseek-ai/dsh-typert-protocol' {
   interface TypertRemoteNamespace$7a68696875 {
     collect: (request: ZhihuCollectQuery) => Promise<RemoteResult<ZhihuCollectResult>>
     collections: (request: ZhihuCollectionsQuery) => Promise<RemoteResult<ZhihuCollectionsResult>>
     comments: (request: ZhihuCommentsQuery) => Promise<RemoteResult<ZhihuCommentsResult>>
+    createCollection: (request: ZhihuCreateCollectionQuery) => Promise<RemoteResult<ZhihuCollectionRow>>
     export: (request: ZhihuExportQuery) => Promise<RemoteResult<ZhihuExportResult>>
     feed: (request: ZhihuFeedQuery) => Promise<RemoteResult<ZhihuFeedResult>>
     read: (request: ZhihuReadQuery) => Promise<RemoteResult<ZhihuReadItem>>
@@ -25,6 +26,7 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     'zhihu/collect': (request: ZhihuCollectQuery) => Promise<RemoteResult<ZhihuCollectResult>>
     'zhihu/collections': (request: ZhihuCollectionsQuery) => Promise<RemoteResult<ZhihuCollectionsResult>>
     'zhihu/comments': (request: ZhihuCommentsQuery) => Promise<RemoteResult<ZhihuCommentsResult>>
+    'zhihu/createCollection': (request: ZhihuCreateCollectionQuery) => Promise<RemoteResult<ZhihuCollectionRow>>
     'zhihu/export': (request: ZhihuExportQuery) => Promise<RemoteResult<ZhihuExportResult>>
     'zhihu/feed': (request: ZhihuFeedQuery) => Promise<RemoteResult<ZhihuFeedResult>>
     'zhihu/read': (request: ZhihuReadQuery) => Promise<RemoteResult<ZhihuReadItem>>
@@ -44,6 +46,7 @@ export declare const TYPERT_REMOTE: TypertRemoteInfo<{
   readonly 'zhihu/collect': TypertRemoteMethod<{ readonly 'request': ZhihuCollectQuery }, ZhihuCollectResult>
   readonly 'zhihu/collections': TypertRemoteMethod<{ readonly 'request': ZhihuCollectionsQuery }, ZhihuCollectionsResult>
   readonly 'zhihu/comments': TypertRemoteMethod<{ readonly 'request': ZhihuCommentsQuery }, ZhihuCommentsResult>
+  readonly 'zhihu/createCollection': TypertRemoteMethod<{ readonly 'request': ZhihuCreateCollectionQuery }, ZhihuCollectionRow>
   readonly 'zhihu/export': TypertRemoteMethod<{ readonly 'request': ZhihuExportQuery }, ZhihuExportResult>
   readonly 'zhihu/feed': TypertRemoteMethod<{ readonly 'request': ZhihuFeedQuery }, ZhihuFeedResult>
   readonly 'zhihu/read': TypertRemoteMethod<{ readonly 'request': ZhihuReadQuery }, ZhihuReadItem>
