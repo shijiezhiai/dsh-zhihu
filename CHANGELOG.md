@@ -2,6 +2,12 @@
 
 Every tag publishes the prebuilt tarball the plugin-market entry installs, at `https://github.com/shijiezhiai/dsh-zhihu/releases/download/v<version>/dsh-zhihu.tgz`; the asset name stays `dsh-zhihu.tgz`, so a version is identified by its URL.
 
+## 1.23.0
+
+### Changed
+
+- A watched keyword's baseline now lives in the Host storage domain `zhihu_watch` instead of the Host process, so a check after a restart reports what arrived while the Host was down instead of re-arming the keyword as a fresh baseline. A profile that mounts no storage domain service, or whose domain fails to open, keeps the baseline in memory as before.
+
 ## 1.22.0
 
 ### Added

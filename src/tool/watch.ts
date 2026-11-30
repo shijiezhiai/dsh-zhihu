@@ -11,6 +11,8 @@ import { defineTool } from '@deepseek-ai/dsh-tools'
 import type { GenericCallView, GenericResultView, ToolResult } from '@deepseek-ai/dsh-tools'
 import type { JsonValue } from '@deepseek-ai/dsh-util-values'
 import type { ZhihuFeedItem } from '../service/index.ts'
+import { openZhihuWatchBaselines } from './watch-baselines.ts'
+import type { ZhihuWatchBaselines } from './watch-baselines.ts'
 import {
   describeZhihuFailure, formatEntryLine, readString, requireText, ZHIHU_UNTRUSTED_CONTENT_NOTICE,
 } from './shared.ts'
@@ -214,9 +216,23 @@ function resolveMinutes(value: number | undefined): number {
  */
 export function applyZhihuWatchTool(ctx: Context, limits: ZhihuToolLimits): void {
   const { maxItems, timeoutMs } = limits
-  const baselines = new Map<string, readonly string[]>()
   const schedule = ctx.get('schedule')
   if (schedule === undefined) throw new Error('zhihu_watch needs the Host schedule service')
+  let opened: Promise<ZhihuWatchBaselines> | undefined
+
+  /**
+   * The baseline store, opened by the first call that reads or moves a baseline.
+   * @returns the store this Host keeps its keyword baselines in.
+   */
+  const baselines = async (): Promise<ZhihuWatchBaselines> => {
+    if (opened === undefined) opened = openZhihuWatchBaselines(ctx)
+    return await opened
+  }
+
+  ctx.effect(() => async () => {
+    const pending = opened
+    if (pending !== undefined) await (await pending).close()
+  })
 
   /**
    * Read the keyword lane once.
@@ -277,13 +293,14 @@ export function applyZhihuWatchTool(ctx: Context, limits: ZhihuToolLimits): void
    * @param sessionId - Session the reminders deliver into.
    * @param keyword - the watched keyword.
    * @param key - baseline key to drop with the reminders.
+   * @param store - baselines this Host keeps.
    * @param signal - cancellation of the outer call.
    * @returns the stop result.
    */
   const stopWatch = async (
-    sessionId: WatchSessionId, keyword: string, key: string, signal: AbortSignal,
+    sessionId: WatchSessionId, keyword: string, key: string, store: ZhihuWatchBaselines, signal: AbortSignal,
   ): Promise<ZhihuWatchValue> => {
-    baselines.delete(key)
+    store.forget(key)
     let removed = 0
     for (const entry of await reminders(watchTitle(keyword), sessionId)) {
       const result = await schedule.edit({ id: entry.id, action: 'delete' }, sessionId, signal)
@@ -361,10 +378,11 @@ export function applyZhihuWatchTool(ctx: Context, limits: ZhihuToolLimits): void
       const agent = exec.agent
       if (agent === undefined) throw new Error('zhihu_watch needs the calling agent, so its reminder has a Session to deliver into')
       const key = `${String(agent.session.id)}\u0000${keyword}`
-      if (action === 'stop') return await stopWatch(agent.session.id, keyword, key, exec.signal)
+      const store = await baselines()
+      if (action === 'stop') return await stopWatch(agent.session.id, keyword, key, store, exec.signal)
       const entries = await readLane(keyword, maxItems, exec.signal)
-      const previous = baselines.get(key)
-      baselines.set(key, entries.map(item => item.id).slice(0, BASELINE_IDS))
+      const previous = store.read(key)
+      store.write(key, entries.map(item => item.id).slice(0, BASELINE_IDS))
       const items = previous === undefined ? [] : entries.filter(item => !previous.includes(item.id))
       const read: ZhihuWatchValue = {
         action,
