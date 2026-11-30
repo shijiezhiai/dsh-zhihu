@@ -2,6 +2,12 @@
 
 Every tag publishes the prebuilt tarball the plugin-market entry installs, at `https://github.com/shijiezhiai/dsh-zhihu/releases/download/v<version>/dsh-zhihu.tgz`; the asset name stays `dsh-zhihu.tgz`, so a version is identified by its URL.
 
+## 1.24.0
+
+### Fixed
+
+- The default body cap rises from 30000 to 100000 characters, so long answers and question bodies no longer hit the old limit while reading in the panel or through `zhihu_read`. Deployments can still set `http.maxContentChars` lower.
+
 ## 1.23.0
 
 ### Changed
