@@ -39,8 +39,8 @@ type ZhihuAttempt<T> =
 interface ZhihuWrite {
   /** HTTP method the write uses. */
   readonly method: 'POST' | 'DELETE'
-  /** JSON request body; a delete sends none. */
-  readonly body?: string
+  /** JSON request body; a delete and a bare POST send none. */
+  readonly body?: string | undefined
 }
 
 /** Body of a Zhihu failure response. */
@@ -72,11 +72,11 @@ export class ZhihuHttpClient implements ZhihuTransport {
   /**
    * Perform one POST through the same serial queue, so a write never overtakes a read.
    * @param url - absolute request URL.
-   * @param body - JSON request body.
+   * @param body - JSON request body, or `undefined` to send none.
    * @param signal - cancellation of the call, including the wait before a resend.
    * @returns the parsed body.
    */
-  async post<T>(url: string, body: string, signal?: AbortSignal): Promise<T> {
+  async post<T>(url: string, body: string | undefined, signal?: AbortSignal): Promise<T> {
     return await this.queued<T>(url, signal, { method: 'POST', body })
   }
 

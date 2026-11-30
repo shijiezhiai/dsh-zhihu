@@ -38,6 +38,7 @@ import type {
   ZhihuCommentRow,
   ZhihuHotItem,
   ZhihuListBody,
+  ZhihuMeWire,
   ZhihuMomentItem,
   ZhihuPaging,
   ZhihuRecommendItem,
@@ -243,15 +244,19 @@ export class ZhihuHttpProvider implements ZhihuProvider {
   }
 
   /**
-   * List the collections of the reader's own account. The endpoint names that account as `self`, so
-   * the call needs no account id.
+   * List the collections of the reader's own account. The collections endpoint addresses one account
+   * by id and has no alias for the reader, so the account is read first: `people/self` answers
+   * another reader's public collections rather than the caller's own.
    * @param request - an optional limit on returned collections.
-   * @param signal - cancellation of the call.
+   * @param signal - cancellation of both calls.
    * @returns the collections the payload named, in its order.
    */
   async collections(request: ZhihuCollectionsRequest, signal?: AbortSignal): Promise<readonly ZhihuCollection[]> {
     const limit = request.limit ?? this.options.pageSize
-    const body = await this.options.transport.get<ZhihuListBody<ZhihuCollectionWire>>(collectionsUrl(limit), signal)
+    const me = await this.options.transport.get<ZhihuMeWire>(OWNER_URL, signal)
+    if (me.id === undefined) throw new ZhihuError('the account endpoint named no account id', 'ZHIHU_BAD_RESPONSE')
+    const url = collectionsUrl(String(me.id), limit)
+    const body = await this.options.transport.get<ZhihuListBody<ZhihuCollectionWire>>(url, signal)
     return (body.data ?? []).flatMap(entry => entry.id === undefined ? [] : [{
       id: String(entry.id),
       title: entry.title ?? '',
@@ -261,15 +266,15 @@ export class ZhihuHttpProvider implements ZhihuProvider {
 
   /**
    * Add one answer or article to a collection of the reader, or take it out again. Zhihu names the
-   * change by method rather than by body, so the call sends the state it wants left.
+   * change by method rather than by body, and the two methods name the item differently: an add
+   * carries it in the query, a removal carries it in the path.
    * @param request - the content, the collection, and whether it belongs there after the call.
    * @param signal - cancellation of the call.
    * @returns the membership the call left.
    */
   async collect(request: ZhihuCollectRequest, signal?: AbortSignal): Promise<ZhihuCollectResult> {
-    const url = collectionItemUrl(request)
-    if (request.collected) await this.options.transport.post<unknown>(url, '', signal)
-    else await this.options.transport.delete<unknown>(url, signal)
+    if (request.collected) await this.options.transport.post<unknown>(collectionAddUrl(request), undefined, signal)
+    else await this.options.transport.delete<unknown>(collectionRemoveUrl(request), signal)
     return { collected: request.collected }
   }
 
@@ -519,21 +524,37 @@ function commentUrl(kind: ZhihuContentKind, id: string, limit: number): string {
 }
 
 /**
- * Address the collections of the reader's own account.
+ * Address the reader's own account.
+ * @returns the absolute request URL.
+ */
+const OWNER_URL = `${API_ROOT}/api/v4/me`
+
+/**
+ * Address the collections of one account.
+ * @param ownerId - the account id `/api/v4/me` named.
  * @param limit - collections requested from the first page.
  * @returns the absolute request URL.
  */
-function collectionsUrl(limit: number): string {
-  return `${API_ROOT}/api/v4/people/self/collections?offset=0&limit=${limit}`
+function collectionsUrl(ownerId: string, limit: number): string {
+  return `${API_ROOT}/api/v4/people/${ownerId}/collections?offset=0&limit=${limit}`
 }
 
 /**
- * Address one answer or article inside one collection.
+ * Address one answer or article inside one collection, for the add that names it in the query.
  * @param request - the content kind and the ids that name the membership.
  * @returns the absolute request URL.
  */
-function collectionItemUrl(request: ZhihuCollectRequest): string {
+function collectionAddUrl(request: ZhihuCollectRequest): string {
   return `${API_ROOT}/api/v4/collections/${request.collectionId}/contents?content_id=${request.id}&content_type=${request.kind}`
+}
+
+/**
+ * Address one stored item of a collection, for the removal that names it in the path.
+ * @param request - the content kind and the ids that name the membership.
+ * @returns the absolute request URL.
+ */
+function collectionRemoveUrl(request: ZhihuCollectRequest): string {
+  return `${API_ROOT}/api/v4/collections/${request.collectionId}/contents/${request.id}?content_type=${request.kind}`
 }
 
 /**

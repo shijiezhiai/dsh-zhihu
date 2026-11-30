@@ -30,13 +30,14 @@ export interface ZhihuTransport {
   get<T>(url: string, signal?: AbortSignal): Promise<T>
 
   /**
-   * Perform one POST with a JSON body and parse the answer losslessly.
+   * Perform one POST and parse the answer losslessly. A body is sent as JSON; omitting it sends a
+   * bare POST, which is what the endpoints that take every argument in the query expect.
    * @param url - absolute request URL.
-   * @param body - JSON request body.
+   * @param body - JSON request body, or `undefined` to send none.
    * @param signal - cancellation of the call and of any wait it performs.
    * @returns the parsed body.
    */
-  post<T>(url: string, body: string, signal?: AbortSignal): Promise<T>
+  post<T>(url: string, body: string | undefined, signal?: AbortSignal): Promise<T>
 
   /**
    * Perform one DELETE and parse the answer losslessly.
@@ -55,6 +56,12 @@ export interface ZhihuWireError {
   readonly name?: string
   /** Human-readable message; safe to surface, never contains the cookie. */
   readonly message?: string
+}
+
+/** The reader's own account, as `/api/v4/me` reports it. */
+export interface ZhihuMeWire {
+  /** Account id; the collections endpoint addresses the account by it. */
+  readonly id?: number | string
 }
 
 /** One collection a reader keeps items in, as the collections endpoint reports it. */

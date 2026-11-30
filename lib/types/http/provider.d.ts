@@ -96,16 +96,18 @@ export declare class ZhihuHttpProvider implements ZhihuProvider {
      */
     replies(request: ZhihuRepliesRequest, signal?: AbortSignal): Promise<ZhihuCommentsPage>;
     /**
-     * List the collections of the reader's own account. The endpoint names that account as `self`, so
-     * the call needs no account id.
+     * List the collections of the reader's own account. The collections endpoint addresses one account
+     * by id and has no alias for the reader, so the account is read first: `people/self` answers
+     * another reader's public collections rather than the caller's own.
      * @param request - an optional limit on returned collections.
-     * @param signal - cancellation of the call.
+     * @param signal - cancellation of both calls.
      * @returns the collections the payload named, in its order.
      */
     collections(request: ZhihuCollectionsRequest, signal?: AbortSignal): Promise<readonly ZhihuCollection[]>;
     /**
      * Add one answer or article to a collection of the reader, or take it out again. Zhihu names the
-     * change by method rather than by body, so the call sends the state it wants left.
+     * change by method rather than by body, and the two methods name the item differently: an add
+     * carries it in the query, a removal carries it in the path.
      * @param request - the content, the collection, and whether it belongs there after the call.
      * @param signal - cancellation of the call.
      * @returns the membership the call left.

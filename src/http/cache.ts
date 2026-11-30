@@ -55,11 +55,11 @@ export class ZhihuCachedTransport implements ZhihuTransport {
    * Send one write straight through: a POST answers what its body asks for, so no earlier GET of the
    * same URL may stand in for it.
    * @param url - absolute request URL.
-   * @param body - JSON request body.
+   * @param body - JSON request body, or `undefined` to send none.
    * @param signal - cancellation of the call.
    * @returns the parsed body.
    */
-  async post<T>(url: string, body: string, signal?: AbortSignal): Promise<T> {
+  async post<T>(url: string, body: string | undefined, signal?: AbortSignal): Promise<T> {
     return await this.options.inner.post<T>(url, body, signal)
   }
 

@@ -32,11 +32,11 @@ export declare class ZhihuCachedTransport implements ZhihuTransport {
      * Send one write straight through: a POST answers what its body asks for, so no earlier GET of the
      * same URL may stand in for it.
      * @param url - absolute request URL.
-     * @param body - JSON request body.
+     * @param body - JSON request body, or `undefined` to send none.
      * @param signal - cancellation of the call.
      * @returns the parsed body.
      */
-    post<T>(url: string, body: string, signal?: AbortSignal): Promise<T>;
+    post<T>(url: string, body: string | undefined, signal?: AbortSignal): Promise<T>;
     /**
      * Send one delete straight through, for the same reason a POST bypasses the cache.
      * @param url - absolute request URL.

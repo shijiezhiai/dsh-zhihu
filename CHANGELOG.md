@@ -2,6 +2,13 @@
 
 Every tag publishes the prebuilt tarball the plugin-market entry installs, at `https://github.com/shijiezhiai/dsh-zhihu/releases/download/v<version>/dsh-zhihu.tgz`; the asset name stays `dsh-zhihu.tgz`, so a version is identified by its URL.
 
+## 1.21.1
+
+### Fixed
+
+- The collection menu now lists the reader's own collections. It had asked the collections endpoint for the account named `self`, which answers another reader's public collections rather than the caller's own: the menu offered a stranger's collection, and filing into it was refused as somebody else's. The reader's account id is read first and the collections are listed for that account.
+- Taking a row out of a collection now names the item where the endpoint expects it. The removal carried the item in the query like the add does, and the endpoint answers that with a bad request; it takes the item in the path, and an add is sent with no body at all.
+
 ## 1.21.0
 
 ### Added

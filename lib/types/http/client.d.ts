@@ -39,11 +39,11 @@ export declare class ZhihuHttpClient implements ZhihuTransport {
     /**
      * Perform one POST through the same serial queue, so a write never overtakes a read.
      * @param url - absolute request URL.
-     * @param body - JSON request body.
+     * @param body - JSON request body, or `undefined` to send none.
      * @param signal - cancellation of the call, including the wait before a resend.
      * @returns the parsed body.
      */
-    post<T>(url: string, body: string, signal?: AbortSignal): Promise<T>;
+    post<T>(url: string, body: string | undefined, signal?: AbortSignal): Promise<T>;
     /**
      * Perform one DELETE through the same serial queue, so a removal never overtakes a read either.
      * @param url - absolute request URL.
