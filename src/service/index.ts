@@ -222,6 +222,7 @@ export class ZhihuService extends Service {
     return {
       items: capItems([...page.items], request.limit),
       ...(page.total === undefined ? {} : { total: page.total }),
+      ...(page.cursor === undefined ? {} : { cursor: page.cursor }),
     }
   }
 

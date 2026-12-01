@@ -232,6 +232,11 @@ export interface ZhihuRepliesRequest {
      * Upper bound on returned replies; the seam enforces it. Omitted = provider default.
      */
     readonly limit?: number;
+    /**
+     * Continuation token from an earlier call, whose replies are then passed by. Omitted reads the
+     * first page; a token the provider did not issue reads as one too.
+     */
+    readonly cursor?: string;
 }
 /** The vote a reader holds on one answer or article. */
 export type ZhihuVote = 'up' | 'none';

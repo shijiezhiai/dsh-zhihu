@@ -126,14 +126,25 @@ export interface ZhihuFeedRow {
   readonly url: string
 }
 
+/**
+ * One slice of a comment thread: how many comments, and where the read continues from.
+ *
+ * A cursor names the page after the one the answer read, so a read that asks for the endpoint's own
+ * page size keeps every comment; asking for fewer leaves the rest of that page behind.
+ */
+export interface ZhihuCommentsSlice {
+  /** Comments requested; the Host applies its own default and cap. */
+  readonly limit?: number
+  /** Continuation token an earlier answer returned; omitted reads the first page. */
+  readonly cursor?: string
+}
+
 /** One request for the root comments of a content. */
-export interface ZhihuCommentsQuery {
+export interface ZhihuCommentsQuery extends ZhihuCommentsSlice {
   /** Which kind of content `id` addresses. */
   readonly kind: 'question' | 'answer' | 'article'
   /** Provider content id, carried as a string because some ids exceed 2^53. */
   readonly id: string
-  /** Comments requested; the Host applies its own default and cap. */
-  readonly limit?: number
 }
 
 /** One root comment a browser can render without credentials. */
@@ -158,14 +169,14 @@ export interface ZhihuCommentsResult {
   readonly items: readonly ZhihuCommentRow[]
   /** Number of root comments on the content; absent when the payload carried none. */
   readonly total?: number
+  /** Continuation token for the page after this one; absent when the thread ends here. */
+  readonly cursor?: string
 }
 
 /** One replies request: the root comment whose answers are wanted, and how many. */
-export interface ZhihuRepliesQuery {
+export interface ZhihuRepliesQuery extends ZhihuCommentsSlice {
   /** Provider comment id, carried as a string because some ids exceed 2^53. */
   readonly commentId: string
-  /** Replies requested; the Host applies its own default and cap. */
-  readonly limit?: number
 }
 
 /** One vote the reader casts on an answer or an article. */

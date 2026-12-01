@@ -16,7 +16,7 @@ import type { ClientRemote } from '@deepseek-ai/dsh-api-gateway/client';
 import type { BoundActions } from '@deepseek-ai/dsh-client-store';
 import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit';
 import type { SessionId } from '@deepseek-ai/dsh-session/types';
-import type { ZhihuCollectQuery, ZhihuCollectResult, ZhihuCollectionRow, ZhihuCollectionsResult, ZhihuCommentsResult, ZhihuFeedRow, ZhihuHeldQuery, ZhihuHeldResult, ZhihuReadItem, ZhihuVoteQuery, ZhihuVoteResult } from '@deepseek-ai/dsh-zhihu-plugin/types';
+import type { ZhihuCollectQuery, ZhihuCollectResult, ZhihuCollectionRow, ZhihuCollectionsResult, ZhihuCommentsResult, ZhihuCommentsSlice, ZhihuFeedRow, ZhihuHeldQuery, ZhihuHeldResult, ZhihuReadItem, ZhihuVoteQuery, ZhihuVoteResult } from '@deepseek-ai/dsh-zhihu-plugin/types';
 import type { ZhihuPageOutcome } from './zhihu-page-face.ts';
 import type { ZhihuAskOutcome } from './zhihu-ask.ts';
 import type { ZhihuPanelSegment, ZhihuPanelStore } from './zhihu-panel-store.ts';
@@ -42,17 +42,19 @@ export interface ZhihuPanelInjected {
     /**
      * Read one slice of the open row's root comments.
      * @param row - the row the reader has open.
-     * @param limit - comments requested; omitted reads the default slice.
-     * @returns the comments and the thread's size, or the refusal.
+     * @param slice - comments requested and the cursor an earlier read returned; omitted reads the
+     * first page of the default size.
+     * @returns the comments, the thread's size, and where the next read continues, or the refusal.
      */
-    comments(row: ZhihuFeedRow, limit?: number): Promise<ZhihuPageOutcome<ZhihuCommentsResult>>;
+    comments(row: ZhihuFeedRow, slice?: ZhihuCommentsSlice): Promise<ZhihuPageOutcome<ZhihuCommentsResult>>;
     /**
      * Read one slice of the replies under a root comment.
      * @param commentId - the root comment whose replies to read.
-     * @param limit - replies requested; omitted reads the default slice.
-     * @returns the replies and the thread's size, or the refusal.
+     * @param slice - replies requested and the cursor an earlier read returned; omitted reads the
+     * first page of the default size.
+     * @returns the replies, the thread's size, and where the next read continues, or the refusal.
      */
-    replies(commentId: string, limit?: number): Promise<ZhihuPageOutcome<ZhihuCommentsResult>>;
+    replies(commentId: string, slice?: ZhihuCommentsSlice): Promise<ZhihuPageOutcome<ZhihuCommentsResult>>;
     /**
      * Cast or withdraw the reader's own upvote on one answer or article.
      * @param query - content kind, lossless id, and the vote to hold after the call.

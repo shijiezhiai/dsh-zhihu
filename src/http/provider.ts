@@ -259,10 +259,9 @@ export class ZhihuHttpProvider implements ZhihuProvider {
    * @returns one slice of the replies with the thread size when the payload names it.
    */
   async replies(request: ZhihuRepliesRequest, signal?: AbortSignal): Promise<ZhihuCommentsPage> {
-    const page = await this.walkComments(
-      childCommentUrl(request.commentId, request.limit ?? this.options.pageSize), request.limit, signal,
-    )
-    return { items: page.items, ...(page.total === undefined ? {} : { total: page.total }) }
+    const limit = request.limit ?? this.options.pageSize
+    const first = resumeReplyUrl(request.cursor, request.commentId, limit) ?? childCommentUrl(request.commentId, limit)
+    return await this.walkComments(first, request.limit, signal)
   }
 
   /**
@@ -676,6 +675,21 @@ function resumeCommentUrl(cursor: string | undefined, kind: ZhihuContentKind, li
   if (cursor === undefined) return undefined
   const url = zhihuUrl(cursor)
   if (url === undefined || !url.startsWith(`${API_ROOT}/api/v4/comment_v5/${COMMENT_KIND[kind]}/`)) return undefined
+  return withLimit(url, limit)
+}
+
+/**
+ * Turn a replies cursor back into the page address it names.
+ * @param cursor - the token an earlier call returned, if any.
+ * @param commentId - the root comment those replies hang under, which the page must belong to.
+ * @param limit - replies wanted from that page.
+ * @returns the URL asking for them, or `undefined` when the token names another comment or
+ * nothing at all.
+ */
+function resumeReplyUrl(cursor: string | undefined, commentId: string, limit: number): string | undefined {
+  if (cursor === undefined) return undefined
+  const url = zhihuUrl(cursor)
+  if (url === undefined || !url.startsWith(`${API_ROOT}/api/v4/comment_v5/comment/${commentId}/child_comment`)) return undefined
   return withLimit(url, limit)
 }
 

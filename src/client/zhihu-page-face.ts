@@ -12,7 +12,7 @@ import type { RemoteFailure } from '@deepseek-ai/dsh-api-remotes/client'
 import type {} from '@deepseek-ai/dsh-zhihu-plugin/remote'
 import type {
   ZhihuClientSettings, ZhihuCollectQuery, ZhihuCollectResult, ZhihuCollectionRow, ZhihuCollectionsResult,
-  ZhihuCommentsResult, ZhihuExportQuery, ZhihuExportResult, ZhihuFailureTarget,
+  ZhihuCommentsResult, ZhihuCommentsSlice, ZhihuExportQuery, ZhihuExportResult, ZhihuFailureTarget,
   ZhihuFeedQuery, ZhihuFeedResult, ZhihuFeedRow, ZhihuFeedSort, ZhihuFeedTimeWindow,
   ZhihuHeldQuery, ZhihuHeldResult, ZhihuReadItem,
   ZhihuSearchQuery,
@@ -71,17 +71,19 @@ export interface ZhihuPageFace {
   /**
    * Read one slice of a row's root comments.
    * @param row - the opened row whose thread to read.
-   * @param limit - comments requested; omitted reads the page's default slice.
-   * @returns the comments and the thread's size, or the refusal.
+   * @param slice - comments requested and the cursor an earlier read returned; omitted reads the
+   * first page of the default size.
+   * @returns the comments, the thread's size, and where the next read continues, or the refusal.
    */
-  comments(row: ZhihuFeedRow, limit?: number): Promise<ZhihuPageOutcome<ZhihuCommentsResult>>
+  comments(row: ZhihuFeedRow, slice?: ZhihuCommentsSlice): Promise<ZhihuPageOutcome<ZhihuCommentsResult>>
   /**
    * Read one slice of the replies under a root comment.
    * @param commentId - the root comment whose replies to read.
-   * @param limit - replies requested; omitted reads the page's default slice.
-   * @returns the replies and the thread's size, or the refusal.
+   * @param slice - replies requested and the cursor an earlier read returned; omitted reads the
+   * first page of the default size.
+   * @returns the replies, the thread's size, and where the next read continues, or the refusal.
    */
-  replies(commentId: string, limit?: number): Promise<ZhihuPageOutcome<ZhihuCommentsResult>>
+  replies(commentId: string, slice?: ZhihuCommentsSlice): Promise<ZhihuPageOutcome<ZhihuCommentsResult>>
   /**
    * Cast or withdraw the reader's own upvote on one answer or article.
    * @param query - content kind, lossless id, and the vote to hold after the call.
@@ -195,20 +197,16 @@ export function zhihuPageFace(resolveRemote: () => ClientRemote['zhihu'] | undef
       const result = await remote.read({ kind: row.kind, id: row.id, title: row.title })
       return result.ok ? { ok: true, value: result.value } : { ok: false, failure: result.error }
     },
-    async comments(row, limit) {
+    async comments(row, slice) {
       const remote = resolveRemote()
       if (remote === undefined) return unavailable(row.kind)
-      const request = limit === undefined
-        ? { kind: row.kind, id: row.id }
-        : { kind: row.kind, id: row.id, limit }
-      const result = await remote.comments(request)
+      const result = await remote.comments({ kind: row.kind, id: row.id, ...slice })
       return result.ok ? { ok: true, value: result.value } : { ok: false, failure: result.error }
     },
-    async replies(commentId, limit) {
+    async replies(commentId, slice) {
       const remote = resolveRemote()
       if (remote === undefined) return unavailable('comments')
-      const request = limit === undefined ? { commentId } : { commentId, limit }
-      const result = await remote.replies(request)
+      const result = await remote.replies({ commentId, ...slice })
       return result.ok ? { ok: true, value: result.value } : { ok: false, failure: result.error }
     },
     async vote(query) {

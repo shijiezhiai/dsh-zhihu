@@ -244,15 +244,19 @@ export default class ZhihuController extends TypertRemoteService {
 
   /**
    * Read one slice of a content's root comments, ranked by Zhihu's own hotness score.
-   * @param request - content kind, lossless id, and an optional comment count.
-   * @returns the comments with their authors, likes, replies and dates.
+   * @param request - content kind, lossless id, an optional comment count, and an optional cursor.
+   * @returns the comments with their authors, likes, replies and dates, and where to read on.
    */
   @Remote
   async comments(request: ZhihuCommentsQuery): Promise<ZhihuCommentsResult> {
     const query = this.resolveComments(request)
     try {
       const page = await this.ctx.zhihu.comments(query)
-      return { items: page.items, ...(page.total === undefined ? {} : { total: page.total }) }
+      return {
+        items: page.items,
+        ...(page.total === undefined ? {} : { total: page.total }),
+        ...(page.cursor === undefined ? {} : { cursor: page.cursor }),
+      }
     } catch (error) {
       const failure = seamFailure(error, query.kind)
       if (failure === undefined) throw error
@@ -262,15 +266,20 @@ export default class ZhihuController extends TypertRemoteService {
 
   /**
    * Read the replies under one root comment.
-   * @param request - the root comment id and an optional reply limit.
-   * @returns one slice of the replies and the thread size when the payload names it.
+   * @param request - the root comment id, an optional reply limit, and an optional cursor.
+   * @returns one slice of the replies, the thread size when the payload names it, and where to
+   * read on.
    */
   @Remote
   async replies(request: ZhihuRepliesQuery): Promise<ZhihuCommentsResult> {
     const query = this.resolveReplies(request)
     try {
       const page = await this.ctx.zhihu.replies(query)
-      return { items: page.items, ...(page.total === undefined ? {} : { total: page.total }) }
+      return {
+        items: page.items,
+        ...(page.total === undefined ? {} : { total: page.total }),
+        ...(page.cursor === undefined ? {} : { cursor: page.cursor }),
+      }
     } catch (error) {
       const failure = seamFailure(error, 'comments')
       if (failure === undefined) throw error
@@ -520,7 +529,11 @@ export default class ZhihuController extends TypertRemoteService {
       throw new RemoteError('gateway/bad-request', 'commentId must not be empty', {})
     }
     const limit = request.limit === undefined ? this.config.defaultLimit : requireLimit(request.limit)
-    return { commentId: request.commentId, limit: Math.min(limit, this.config.maxLimit) }
+    return {
+      commentId: request.commentId,
+      limit: Math.min(limit, this.config.maxLimit),
+      ...(request.cursor === undefined ? {} : { cursor: request.cursor }),
+    }
   }
 
   /**
@@ -576,7 +589,12 @@ export default class ZhihuController extends TypertRemoteService {
       throw new RemoteError('gateway/bad-request', 'id must not be empty', {})
     }
     const limit = request.limit === undefined ? this.config.defaultLimit : requireLimit(request.limit)
-    return { kind: request.kind, id: request.id, limit: Math.min(limit, this.config.maxLimit) }
+    return {
+      kind: request.kind,
+      id: request.id,
+      limit: Math.min(limit, this.config.maxLimit),
+      ...(request.cursor === undefined ? {} : { cursor: request.cursor }),
+    }
   }
 
   /**

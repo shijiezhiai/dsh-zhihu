@@ -9,7 +9,8 @@ import type { RemoteFailure } from '@deepseek-ai/dsh-api-remotes/client'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import type {
   ZhihuCollectQuery, ZhihuCollectResult, ZhihuCollectionRow, ZhihuCollectionsResult,
-  ZhihuCommentRow, ZhihuCommentsResult, ZhihuFeedRow, ZhihuHeldQuery, ZhihuHeldResult, ZhihuReadItem,
+  ZhihuCommentRow, ZhihuCommentsResult, ZhihuCommentsSlice, ZhihuFeedRow, ZhihuHeldQuery, ZhihuHeldResult,
+  ZhihuReadItem,
   ZhihuVoteQuery, ZhihuVoteResult,
 } from '@deepseek-ai/dsh-zhihu-plugin/types'
 import type { ZhihuPageOutcome } from './zhihu-page-face.ts'
@@ -198,21 +199,33 @@ export function ZhihuRowList({ rows, t, onOpen, moves, counted = false, density 
   )
 }
 
-/** Comments one request asks for, and the step each further request adds. */
+/**
+ * Comments one request asks for: the endpoint's own page size, so the cursor a read returns starts
+ * at the comment after the last one it listed.
+ */
 const COMMENT_STEP = 10
 
-/** One opened row's thread: what has been read, how much was asked for, and whether more follows. */
+/**
+ * Append the comments one read added, skipping any the list already shows.
+ * @param shown - comments already listed, in the order the thread ranked them.
+ * @param read - comments this read answered, which may overlap the tail of `shown`.
+ * @returns the thread with the comments it did not carry yet at the end.
+ */
+function appendComments(shown: readonly ZhihuCommentRow[], read: readonly ZhihuCommentRow[]): readonly ZhihuCommentRow[] {
+  const known = new Set(shown.map(item => item.id))
+  return [...shown, ...read.filter(item => !known.has(item.id))]
+}
+
+/** One opened row's thread: what has been read, and where the next read continues. */
 interface ZhihuThread {
-  /** Comment count this read asked for. */
-  readonly limit: number
   /** Whether the read is in flight, answered, or refused. */
   readonly status: 'loading' | 'ready' | 'failed'
   /** Comments read so far, kept across a further read so the list never blanks. */
   readonly items: readonly ZhihuCommentRow[]
   /** Root comments on the content; absent when the payload carried none. */
   readonly total?: number
-  /** True when another read cannot add a comment. */
-  readonly exhausted: boolean
+  /** Continuation token for the page after the ones read; absent when the thread ends here. */
+  readonly cursor?: string
   /** The refusal behind a failed read. */
   readonly failure?: RemoteFailure
 }
@@ -220,8 +233,8 @@ interface ZhihuThread {
 /**
  * Render one opened row's root comments, read once it opens.
  *
- * The seam answers one slice of the thread with no continuation token, so a further read asks for
- * a larger slice and keeps the comments already shown.
+ * Each read asks for the endpoint's own page size and answers the cursor of the page after it, so a
+ * thread longer than the pages one call may read is still read to its end.
  * @param props.row - the row whose thread this is.
  * @param props.t - copy of the Zhihu namespace.
  * @param props.load - reads one slice of the thread.
@@ -231,35 +244,33 @@ interface ZhihuThread {
 export function ZhihuComments({ row, t, load, loadReplies }: {
   readonly row: ZhihuFeedRow
   readonly t: ZhihuTranslate
-  readonly load: (row: ZhihuFeedRow, limit: number) => Promise<ZhihuPageOutcome<ZhihuCommentsResult>>
+  readonly load: (row: ZhihuFeedRow, slice: ZhihuCommentsSlice) => Promise<ZhihuPageOutcome<ZhihuCommentsResult>>
   /** Reads one slice of a comment's replies; omitted where the seat has no reply lane. */
-  readonly loadReplies?: (commentId: string, limit: number) => Promise<ZhihuPageOutcome<ZhihuCommentsResult>>
+  readonly loadReplies?: (commentId: string, slice: ZhihuCommentsSlice) => Promise<ZhihuPageOutcome<ZhihuCommentsResult>>
 }): ReactNode {
-  const [thread, setThread] = useState<ZhihuThread>({ limit: COMMENT_STEP, status: 'loading', items: [], exhausted: false })
-  /** Counts reads of the same slice, so a retry runs again with the limit unchanged. */
+  const [thread, setThread] = useState<ZhihuThread>({ status: 'loading', items: [] })
+  const [request, setRequest] = useState<ZhihuCommentsSlice>({ limit: COMMENT_STEP })
+  /** Counts reads of the same slice, so a retry runs again with the request unchanged. */
   const [attempt, setAttempt] = useState(0)
-  const requested = thread.limit
   useEffect(() => {
     let live = true
     setThread(previous => ({ ...previous, status: 'loading' }))
-    void load(row, requested).then((result) => {
+    void load(row, request).then((result) => {
       if (!live) return
       setThread((previous) => {
         if (!result.ok) return { ...previous, status: 'failed', failure: result.failure }
-        const { items } = result.value
-        const total = result.value.total
-        const grew = items.length > previous.items.length
+        const { items, total, cursor } = result.value
+        const merged = request.cursor === undefined ? items : appendComments(previous.items, items)
         return {
-          limit: previous.limit,
           status: 'ready',
-          items,
+          items: merged,
           ...(total === undefined ? {} : { total }),
-          exhausted: total !== undefined ? items.length >= total : items.length < requested || !grew,
+          ...(cursor === undefined ? {} : { cursor }),
         }
       })
     })
     return () => { live = false }
-  }, [load, row, requested, attempt])
+  }, [load, row, request, attempt])
 
   const count = thread.total === undefined
     ? ''
@@ -305,11 +316,13 @@ export function ZhihuComments({ row, t, load, loadReplies }: {
           ))}
         </ol>
       )}
-      {thread.status === 'ready' && !thread.exhausted && (
+      {thread.status === 'ready' && thread.cursor !== undefined && (
         <Button
           variant="outline"
           size="sm"
-          onClick={() => { setThread(previous => ({ ...previous, limit: previous.limit + COMMENT_STEP })) }}
+          onClick={() => {
+            if (thread.cursor !== undefined) setRequest({ limit: COMMENT_STEP, cursor: thread.cursor })
+          }}
         >
           {t('comments.more')}
         </Button>
@@ -318,23 +331,21 @@ export function ZhihuComments({ row, t, load, loadReplies }: {
   )
 }
 
-/** Replies one request asks for, and the step each further request adds. */
+/** Replies one request asks for: the endpoint's own page size, as for the thread above. */
 const REPLY_STEP = 10
 
-/** One comment's replies: whether they are open, what has been read, and whether more follows. */
+/** One comment's replies: whether they are open, what has been read, and where it continues. */
 interface ZhihuReplyThread {
   /** Whether the reader asked to see these replies; nothing is requested before that. */
   readonly open: boolean
-  /** Reply count this read asked for. */
-  readonly limit: number
   /** Whether the read is in flight, answered, or refused. */
   readonly status: 'loading' | 'ready' | 'failed'
   /** Replies read so far, kept across a further read so the list never blanks. */
   readonly items: readonly ZhihuCommentRow[]
   /** Replies under the comment; absent when the payload carried none. */
   readonly total?: number
-  /** True when another read cannot add a reply. */
-  readonly exhausted: boolean
+  /** Continuation token for the page after the ones read; absent when they end here. */
+  readonly cursor?: string
   /** The refusal behind a failed read. */
   readonly failure?: RemoteFailure
 }
@@ -352,37 +363,34 @@ interface ZhihuReplyThread {
 export function ZhihuReplies({ comment, t, load }: {
   readonly comment: ZhihuCommentRow
   readonly t: ZhihuTranslate
-  readonly load: (commentId: string, limit: number) => Promise<ZhihuPageOutcome<ZhihuCommentsResult>>
+  readonly load: (commentId: string, slice: ZhihuCommentsSlice) => Promise<ZhihuPageOutcome<ZhihuCommentsResult>>
 }): ReactNode {
-  const [thread, setThread] = useState<ZhihuReplyThread>({
-    open: false, limit: REPLY_STEP, status: 'loading', items: [], exhausted: false,
-  })
-  /** Counts reads of the same slice, so a retry runs again with the limit unchanged. */
+  const [thread, setThread] = useState<ZhihuReplyThread>({ open: false, status: 'loading', items: [] })
+  const [request, setRequest] = useState<ZhihuCommentsSlice>({ limit: REPLY_STEP })
+  /** Counts reads of the same slice, so a retry runs again with the request unchanged. */
   const [attempt, setAttempt] = useState(0)
-  const requested = thread.limit
   const open = thread.open
   useEffect(() => {
     if (!open) return
     let live = true
     setThread(previous => ({ ...previous, status: 'loading' }))
-    void load(comment.id, requested).then((result) => {
+    void load(comment.id, request).then((result) => {
       if (!live) return
       setThread((previous) => {
         if (!result.ok) return { ...previous, status: 'failed', failure: result.failure }
-        const { items } = result.value
-        const total = result.value.total
-        const grew = items.length > previous.items.length
+        const { items, total, cursor } = result.value
+        const merged = request.cursor === undefined ? items : appendComments(previous.items, items)
         return {
           ...previous,
           status: 'ready',
-          items,
+          items: merged,
           ...(total === undefined ? {} : { total }),
-          exhausted: total !== undefined ? items.length >= total : items.length < requested || !grew,
+          ...(cursor === undefined ? {} : { cursor }),
         }
       })
     })
     return () => { live = false }
-  }, [comment.id, load, open, requested, attempt])
+  }, [comment.id, load, open, request, attempt])
 
   if (!open) {
     return (
@@ -429,11 +437,13 @@ export function ZhihuReplies({ comment, t, load }: {
           ))}
         </ul>
       )}
-      {thread.status === 'ready' && !thread.exhausted && (
+      {thread.status === 'ready' && thread.cursor !== undefined && (
         <Button
           variant="outline"
           size="sm"
-          onClick={() => { setThread(previous => ({ ...previous, limit: previous.limit + REPLY_STEP })) }}
+          onClick={() => {
+            if (thread.cursor !== undefined) setRequest({ limit: REPLY_STEP, cursor: thread.cursor })
+          }}
         >
           {t('comments.more')}
         </Button>
@@ -769,8 +779,8 @@ export function ZhihuOpenedContent<R extends ZhihuFeedRow>({
   readonly t: ZhihuTranslate
   readonly onRetry: () => void
   readonly onAsk?: () => void
-  readonly onComments?: (row: ZhihuFeedRow, limit: number) => Promise<ZhihuPageOutcome<ZhihuCommentsResult>>
-  readonly onReplies?: (commentId: string, limit: number) => Promise<ZhihuPageOutcome<ZhihuCommentsResult>>
+  readonly onComments?: (row: ZhihuFeedRow, slice: ZhihuCommentsSlice) => Promise<ZhihuPageOutcome<ZhihuCommentsResult>>
+  readonly onReplies?: (commentId: string, slice: ZhihuCommentsSlice) => Promise<ZhihuPageOutcome<ZhihuCommentsResult>>
   readonly onVote?: (query: ZhihuVoteQuery) => Promise<ZhihuPageOutcome<ZhihuVoteResult>>
   readonly onCollections?: () => Promise<ZhihuPageOutcome<ZhihuCollectionsResult>>
   readonly onHeld?: (query: ZhihuHeldQuery) => Promise<ZhihuPageOutcome<ZhihuHeldResult>>

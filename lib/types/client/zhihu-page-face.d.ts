@@ -8,7 +8,7 @@
  */
 import type { ClientRemote } from '@deepseek-ai/dsh-api-gateway/client';
 import type { RemoteFailure } from '@deepseek-ai/dsh-api-remotes/client';
-import type { ZhihuClientSettings, ZhihuCollectQuery, ZhihuCollectResult, ZhihuCollectionRow, ZhihuCollectionsResult, ZhihuCommentsResult, ZhihuExportQuery, ZhihuExportResult, ZhihuFeedQuery, ZhihuFeedResult, ZhihuFeedRow, ZhihuFeedSort, ZhihuFeedTimeWindow, ZhihuHeldQuery, ZhihuHeldResult, ZhihuReadItem, ZhihuSyncDocument, ZhihuSyncReadResult, ZhihuSyncSaveResult, ZhihuVoteQuery, ZhihuVoteResult } from '@deepseek-ai/dsh-zhihu-plugin/types';
+import type { ZhihuClientSettings, ZhihuCollectQuery, ZhihuCollectResult, ZhihuCollectionRow, ZhihuCollectionsResult, ZhihuCommentsResult, ZhihuCommentsSlice, ZhihuExportQuery, ZhihuExportResult, ZhihuFeedQuery, ZhihuFeedResult, ZhihuFeedRow, ZhihuFeedSort, ZhihuFeedTimeWindow, ZhihuHeldQuery, ZhihuHeldResult, ZhihuReadItem, ZhihuSyncDocument, ZhihuSyncReadResult, ZhihuSyncSaveResult, ZhihuVoteQuery, ZhihuVoteResult } from '@deepseek-ai/dsh-zhihu-plugin/types';
 /** Either a returned value or the Remote failure that refused it. */
 export type ZhihuPageOutcome<T> = {
     readonly ok: true;
@@ -52,17 +52,19 @@ export interface ZhihuPageFace {
     /**
      * Read one slice of a row's root comments.
      * @param row - the opened row whose thread to read.
-     * @param limit - comments requested; omitted reads the page's default slice.
-     * @returns the comments and the thread's size, or the refusal.
+     * @param slice - comments requested and the cursor an earlier read returned; omitted reads the
+     * first page of the default size.
+     * @returns the comments, the thread's size, and where the next read continues, or the refusal.
      */
-    comments(row: ZhihuFeedRow, limit?: number): Promise<ZhihuPageOutcome<ZhihuCommentsResult>>;
+    comments(row: ZhihuFeedRow, slice?: ZhihuCommentsSlice): Promise<ZhihuPageOutcome<ZhihuCommentsResult>>;
     /**
      * Read one slice of the replies under a root comment.
      * @param commentId - the root comment whose replies to read.
-     * @param limit - replies requested; omitted reads the page's default slice.
-     * @returns the replies and the thread's size, or the refusal.
+     * @param slice - replies requested and the cursor an earlier read returned; omitted reads the
+     * first page of the default size.
+     * @returns the replies, the thread's size, and where the next read continues, or the refusal.
      */
-    replies(commentId: string, limit?: number): Promise<ZhihuPageOutcome<ZhihuCommentsResult>>;
+    replies(commentId: string, slice?: ZhihuCommentsSlice): Promise<ZhihuPageOutcome<ZhihuCommentsResult>>;
     /**
      * Cast or withdraw the reader's own upvote on one answer or article.
      * @param query - content kind, lossless id, and the vote to hold after the call.

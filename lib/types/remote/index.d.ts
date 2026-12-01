@@ -67,14 +67,15 @@ export default class ZhihuController extends TypertRemoteService {
     search(request: ZhihuSearchQuery): Promise<ZhihuSearchResult>;
     /**
      * Read one slice of a content's root comments, ranked by Zhihu's own hotness score.
-     * @param request - content kind, lossless id, and an optional comment count.
-     * @returns the comments with their authors, likes, replies and dates.
+     * @param request - content kind, lossless id, an optional comment count, and an optional cursor.
+     * @returns the comments with their authors, likes, replies and dates, and where to read on.
      */
     comments(request: ZhihuCommentsQuery): Promise<ZhihuCommentsResult>;
     /**
      * Read the replies under one root comment.
-     * @param request - the root comment id and an optional reply limit.
-     * @returns one slice of the replies and the thread size when the payload names it.
+     * @param request - the root comment id, an optional reply limit, and an optional cursor.
+     * @returns one slice of the replies, the thread size when the payload names it, and where to
+     * read on.
      */
     replies(request: ZhihuRepliesQuery): Promise<ZhihuCommentsResult>;
     /**

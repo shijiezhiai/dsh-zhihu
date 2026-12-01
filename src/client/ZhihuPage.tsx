@@ -10,8 +10,8 @@ import type { RemoteFailure } from '@deepseek-ai/dsh-api-remotes/client'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { PropsLocale, PropsRenderSlots, PropsRuntime, PropsStore } from '@deepseek-ai/dsh-client-ui-slots'
 import type {
-  ZhihuCollectQuery, ZhihuExportDiscussion, ZhihuExportExcerpt, ZhihuFeedRow, ZhihuFeedSort,
-  ZhihuFeedTimeWindow, ZhihuHeldQuery, ZhihuSyncReadResult, ZhihuVoteQuery,
+  ZhihuCollectQuery, ZhihuCommentsSlice, ZhihuExportDiscussion, ZhihuExportExcerpt, ZhihuFeedRow,
+  ZhihuFeedSort, ZhihuFeedTimeWindow, ZhihuHeldQuery, ZhihuSyncReadResult, ZhihuVoteQuery,
 } from '@deepseek-ai/dsh-zhihu-plugin/types'
 import type { ZhihuKey } from './locales.ts'
 import { readableBody } from './zhihu-ask.ts'
@@ -924,13 +924,13 @@ export function ZhihuPage(
 
   /** Read one slice of an opened row's thread; a stable handle keeps the section from refetching. */
   const loadComments = useCallback(
-    (row: ZhihuFeedRow, limit: number) => face.comments(row, limit),
+    (row: ZhihuFeedRow, slice: ZhihuCommentsSlice) => face.comments(row, slice),
     [face],
   )
 
   /** Read one slice of a comment's replies, requested only when the reader asks for them. */
   const loadReplies = useCallback(
-    (commentId: string, limit: number) => face.replies(commentId, limit),
+    (commentId: string, slice: ZhihuCommentsSlice) => face.replies(commentId, slice),
     [face],
   )
 

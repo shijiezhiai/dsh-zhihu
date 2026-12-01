@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { RemoteFailure } from '@deepseek-ai/dsh-api-remotes/client';
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots';
-import type { ZhihuCollectQuery, ZhihuCollectResult, ZhihuCollectionRow, ZhihuCollectionsResult, ZhihuCommentRow, ZhihuCommentsResult, ZhihuFeedRow, ZhihuHeldQuery, ZhihuHeldResult, ZhihuReadItem, ZhihuVoteQuery, ZhihuVoteResult } from '@deepseek-ai/dsh-zhihu-plugin/types';
+import type { ZhihuCollectQuery, ZhihuCollectResult, ZhihuCollectionRow, ZhihuCollectionsResult, ZhihuCommentRow, ZhihuCommentsResult, ZhihuCommentsSlice, ZhihuFeedRow, ZhihuHeldQuery, ZhihuHeldResult, ZhihuReadItem, ZhihuVoteQuery, ZhihuVoteResult } from '@deepseek-ai/dsh-zhihu-plugin/types';
 import type { ZhihuPageOutcome } from './zhihu-page-face.ts';
 import type { ZhihuPageDensity, ZhihuRankMove } from './zhihu-page-store.ts';
 /** Copy handle of the Zhihu namespace. */
@@ -52,8 +52,8 @@ export declare function ZhihuRowList({ rows, t, onOpen, moves, counted, density 
 /**
  * Render one opened row's root comments, read once it opens.
  *
- * The seam answers one slice of the thread with no continuation token, so a further read asks for
- * a larger slice and keeps the comments already shown.
+ * Each read asks for the endpoint's own page size and answers the cursor of the page after it, so a
+ * thread longer than the pages one call may read is still read to its end.
  * @param props.row - the row whose thread this is.
  * @param props.t - copy of the Zhihu namespace.
  * @param props.load - reads one slice of the thread.
@@ -63,9 +63,9 @@ export declare function ZhihuRowList({ rows, t, onOpen, moves, counted, density 
 export declare function ZhihuComments({ row, t, load, loadReplies }: {
     readonly row: ZhihuFeedRow;
     readonly t: ZhihuTranslate;
-    readonly load: (row: ZhihuFeedRow, limit: number) => Promise<ZhihuPageOutcome<ZhihuCommentsResult>>;
+    readonly load: (row: ZhihuFeedRow, slice: ZhihuCommentsSlice) => Promise<ZhihuPageOutcome<ZhihuCommentsResult>>;
     /** Reads one slice of a comment's replies; omitted where the seat has no reply lane. */
-    readonly loadReplies?: (commentId: string, limit: number) => Promise<ZhihuPageOutcome<ZhihuCommentsResult>>;
+    readonly loadReplies?: (commentId: string, slice: ZhihuCommentsSlice) => Promise<ZhihuPageOutcome<ZhihuCommentsResult>>;
 }): ReactNode;
 /**
  * Render the replies under one root comment, requested only once the reader asks for them.
@@ -80,7 +80,7 @@ export declare function ZhihuComments({ row, t, load, loadReplies }: {
 export declare function ZhihuReplies({ comment, t, load }: {
     readonly comment: ZhihuCommentRow;
     readonly t: ZhihuTranslate;
-    readonly load: (commentId: string, limit: number) => Promise<ZhihuPageOutcome<ZhihuCommentsResult>>;
+    readonly load: (commentId: string, slice: ZhihuCommentsSlice) => Promise<ZhihuPageOutcome<ZhihuCommentsResult>>;
 }): ReactNode;
 /**
  * Render one opened row: its title, body, author line, and the refusal path.
@@ -102,8 +102,8 @@ export declare function ZhihuOpenedContent<R extends ZhihuFeedRow>({ state, t, o
     readonly t: ZhihuTranslate;
     readonly onRetry: () => void;
     readonly onAsk?: () => void;
-    readonly onComments?: (row: ZhihuFeedRow, limit: number) => Promise<ZhihuPageOutcome<ZhihuCommentsResult>>;
-    readonly onReplies?: (commentId: string, limit: number) => Promise<ZhihuPageOutcome<ZhihuCommentsResult>>;
+    readonly onComments?: (row: ZhihuFeedRow, slice: ZhihuCommentsSlice) => Promise<ZhihuPageOutcome<ZhihuCommentsResult>>;
+    readonly onReplies?: (commentId: string, slice: ZhihuCommentsSlice) => Promise<ZhihuPageOutcome<ZhihuCommentsResult>>;
     readonly onVote?: (query: ZhihuVoteQuery) => Promise<ZhihuPageOutcome<ZhihuVoteResult>>;
     readonly onCollections?: () => Promise<ZhihuPageOutcome<ZhihuCollectionsResult>>;
     readonly onHeld?: (query: ZhihuHeldQuery) => Promise<ZhihuPageOutcome<ZhihuHeldResult>>;

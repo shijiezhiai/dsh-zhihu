@@ -21,7 +21,8 @@ import type {} from '@deepseek-ai/dsh-zhihu-plugin/remote'
 import { RemoteError } from '@deepseek-ai/dsh-typert-protocol'
 import type {
   ZhihuCollectQuery, ZhihuCollectResult, ZhihuCollectionRow, ZhihuCollectionsResult,
-  ZhihuCommentsResult, ZhihuFeedRow, ZhihuHeldQuery, ZhihuHeldResult, ZhihuReadItem, ZhihuVoteQuery,
+  ZhihuCommentsResult, ZhihuCommentsSlice, ZhihuFeedRow, ZhihuHeldQuery, ZhihuHeldResult, ZhihuReadItem,
+  ZhihuVoteQuery,
   ZhihuVoteResult,
 } from '@deepseek-ai/dsh-zhihu-plugin/types'
 import type { ZhihuPageOutcome } from './zhihu-page-face.ts'
@@ -53,17 +54,19 @@ export interface ZhihuPanelInjected {
   /**
    * Read one slice of the open row's root comments.
    * @param row - the row the reader has open.
-   * @param limit - comments requested; omitted reads the default slice.
-   * @returns the comments and the thread's size, or the refusal.
+   * @param slice - comments requested and the cursor an earlier read returned; omitted reads the
+   * first page of the default size.
+   * @returns the comments, the thread's size, and where the next read continues, or the refusal.
    */
-  comments(row: ZhihuFeedRow, limit?: number): Promise<ZhihuPageOutcome<ZhihuCommentsResult>>
+  comments(row: ZhihuFeedRow, slice?: ZhihuCommentsSlice): Promise<ZhihuPageOutcome<ZhihuCommentsResult>>
   /**
    * Read one slice of the replies under a root comment.
    * @param commentId - the root comment whose replies to read.
-   * @param limit - replies requested; omitted reads the default slice.
-   * @returns the replies and the thread's size, or the refusal.
+   * @param slice - replies requested and the cursor an earlier read returned; omitted reads the
+   * first page of the default size.
+   * @returns the replies, the thread's size, and where the next read continues, or the refusal.
    */
-  replies(commentId: string, limit?: number): Promise<ZhihuPageOutcome<ZhihuCommentsResult>>
+  replies(commentId: string, slice?: ZhihuCommentsSlice): Promise<ZhihuPageOutcome<ZhihuCommentsResult>>
   /**
    * Cast or withdraw the reader's own upvote on one answer or article.
    * @param query - content kind, lossless id, and the vote to hold after the call.
@@ -206,7 +209,7 @@ export function zhihuPanelFace(
           actions.opened(tabId, row, result.value)
         })
       },
-      comments(row, limit) {
+      comments(row, slice) {
         const remote = resolveRemote()
         if (remote === undefined) {
           return Promise.resolve({
@@ -218,14 +221,11 @@ export function zhihuPanelFace(
             ),
           })
         }
-        const request = limit === undefined
-          ? { kind: row.kind, id: row.id }
-          : { kind: row.kind, id: row.id, limit }
-        return remote.comments(request).then(result => result.ok
+        return remote.comments({ kind: row.kind, id: row.id, ...slice }).then(result => result.ok
           ? { ok: true, value: result.value }
           : { ok: false, failure: result.error })
       },
-      replies(commentId, limit) {
+      replies(commentId, slice) {
         const remote = resolveRemote()
         if (remote === undefined) {
           return Promise.resolve({
@@ -237,8 +237,7 @@ export function zhihuPanelFace(
             ),
           })
         }
-        const request = limit === undefined ? { commentId } : { commentId, limit }
-        return remote.replies(request).then(result => result.ok
+        return remote.replies({ commentId, ...slice }).then(result => result.ok
           ? { ok: true, value: result.value }
           : { ok: false, failure: result.error })
       },

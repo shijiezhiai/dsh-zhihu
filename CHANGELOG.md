@@ -2,6 +2,12 @@
 
 Every tag publishes the prebuilt tarball the plugin-market entry installs, at `https://github.com/shijiezhiai/dsh-zhihu/releases/download/v<version>/dsh-zhihu.tgz`; the asset name stays `dsh-zhihu.tgz`, so a version is identified by its URL.
 
+## 1.28.0
+
+### Changed
+
+- A row's comment thread and a comment's replies now continue from the page the last read named instead of asking for a wider slice from the first page, so a thread longer than `http.commentPages` pages reads to its end ten comments at a time. The Remote and the Replies seam carry that token.
+
 ## 1.27.0
 
 ### Added
