@@ -15,6 +15,7 @@ import type {
   ZhihuSyncDiscussion,
   ZhihuSyncMove,
   ZhihuSyncState,
+  ZhihuSyncTurn,
 } from '@deepseek-ai/dsh-zhihu-plugin/types'
 import type { ZhihuQuoteSource } from './zhihu-quote.ts'
 import { zhihuRowKey } from './zhihu-row-key.ts'
@@ -86,6 +87,11 @@ export interface ZhihuDiscussionEntry {
   readonly openedAt: number
   /** The first line of the last answer the reader left it at, when one settled. */
   readonly lastLine?: string
+  /**
+   * The turns the discussion settled, so the row's conclusion outlives the Session: another machine
+   * reads it out of the shared page, and a note filed here files it again.
+   */
+  readonly turns?: readonly ZhihuSyncTurn[]
 }
 
 /**
@@ -102,6 +108,60 @@ export type ZhihuDiscussionRecord = ZhihuDiscussionEntry | string
 export function zhihuDiscussionEntry(record: ZhihuDiscussionRecord | undefined): ZhihuDiscussionEntry | undefined {
   if (record === undefined || typeof record === 'string') return undefined
   return record
+}
+
+/**
+ * Read the turns a persisted discussion already settled.
+ * @param record - one discussion as the store holds it.
+ * @returns its turns, empty when nothing was filed or the state predates them.
+ */
+export function zhihuDiscussionTurns(record: ZhihuDiscussionRecord | undefined): readonly ZhihuSyncTurn[] {
+  return zhihuDiscussionEntry(record)?.turns ?? []
+}
+
+/**
+ * Count the turns the end of one transcript and the start of another share.
+ * @param kept - the turns a discussion already settled.
+ * @param incoming - the turns a Session holds.
+ * @returns how many turns overlap, so joining them names each turn once.
+ */
+function overlapTurns(kept: readonly ZhihuSyncTurn[], incoming: readonly ZhihuSyncTurn[]): number {
+  const most = Math.min(kept.length, incoming.length)
+  for (let size = most; size > 0; size -= 1) {
+    const tail = kept.slice(kept.length - size)
+    const shared = tail.every((turn, index) => {
+      const other = incoming[index]
+      return other !== undefined && other.role === turn.role && other.text === turn.text
+    })
+    if (shared) return size
+  }
+  return 0
+}
+
+/**
+ * Join the turns a Session holds to the ones a discussion already settled.
+ * @param kept - the turns the store holds for that row, possibly carried from another machine.
+ * @param incoming - the turns the Session this machine holds reports.
+ * @returns every turn in order, each named once as that Session grows.
+ */
+export function zhihuMergedTurns(
+  kept: readonly ZhihuSyncTurn[],
+  incoming: readonly ZhihuSyncTurn[],
+): readonly ZhihuSyncTurn[] {
+  return [...kept, ...incoming.slice(overlapTurns(kept, incoming))]
+}
+
+/**
+ * Read the turns of a shared discussion that this machine's Session says nothing about.
+ * @param kept - the turns the store holds for that row.
+ * @param live - the turns the Session this machine holds reports.
+ * @returns the conclusion another machine reached, empty when this one holds all of it.
+ */
+export function zhihuCarriedTurns(
+  kept: readonly ZhihuSyncTurn[],
+  live: readonly ZhihuSyncTurn[],
+): readonly ZhihuSyncTurn[] {
+  return kept.slice(0, kept.length - overlapTurns(kept, live))
 }
 
 /**
@@ -379,12 +439,18 @@ export type ZhihuPageActions = {
    */
   remember(draft: ZhihuPageState, key: string, entry: ZhihuDiscussionEntry): void
   /**
-   * Record the answer the reader left one discussion at.
+   * Record the turns one discussion settled, and the answer the reader left it at.
    * @param draft - the current state.
    * @param key - the row's discussion key.
-   * @param line - the first line of its last answer.
+   * @param line - the first line of its last answer, when one settled.
+   * @param turns - the turns settled so far, which the shared page carries to the other machine.
    */
-  noted(draft: ZhihuPageState, key: string, line: string): void
+  noted(
+    draft: ZhihuPageState,
+    key: string,
+    line: string | undefined,
+    turns?: readonly ZhihuSyncTurn[],
+  ): void
   /**
    * Drop one discussion from the page, once the Session it ran in was filed away.
    * @param draft - the current state.
@@ -684,15 +750,31 @@ export function createZhihuPageStore(): ZhihuPageStore {
       },
       densified: (draft, density) => { draft.density = density },
       remember: (draft, key, entry) => {
-        const kept = zhihuDiscussionEntry(draft.discussions?.[key])?.lastLine
-        const lastLine = entry.lastLine ?? kept
-        const record = lastLine === undefined ? entry : { ...entry, lastLine }
+        const kept = zhihuDiscussionEntry(draft.discussions?.[key])
+        const lastLine = entry.lastLine ?? kept?.lastLine
+        const turns = entry.turns ?? kept?.turns
+        const record: ZhihuDiscussionEntry = {
+          ...entry,
+          ...(lastLine === undefined ? {} : { lastLine }),
+          ...(turns === undefined ? {} : { turns }),
+        }
         draft.discussions = { ...draft.discussions, [key]: record }
       },
-      noted: (draft, key, line) => {
+      noted: (draft, key, line, turns) => {
         const entry = zhihuDiscussionEntry(draft.discussions?.[key])
         if (entry === undefined) return
-        draft.discussions = { ...draft.discussions, [key]: { ...entry, lastLine: line } }
+        if (line === undefined && turns === undefined) return
+        const lastLine = line ?? entry.lastLine
+        const settled = turns === undefined ? entry.turns : zhihuMergedTurns(entry.turns ?? [], turns)
+        const record: ZhihuDiscussionEntry = {
+          ...entry,
+          ...(lastLine === undefined ? {} : { lastLine }),
+          ...(settled === undefined ? {} : { turns: settled }),
+        }
+        // A discussion that settled nothing new is not a change: the pane reports one on every
+        // event, and an unchanged record would rewrite the shared page for nothing.
+        if (JSON.stringify(record) === JSON.stringify(entry)) return
+        draft.discussions = { ...draft.discussions, [key]: record }
       },
       collected: (draft, sources) => { draft.comparison = sources },
       forgot: (draft, key) => {

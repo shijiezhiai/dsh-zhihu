@@ -6,6 +6,10 @@ import type { ZhihuSyncDocument, ZhihuSyncState } from '@deepseek-ai/dsh-zhihu-p
 import type { ZhihuPageState } from './zhihu-page-store.ts';
 /** Wait after the last change before the shared page is written, so one scroll writes once. */
 export declare const SYNC_PUSH_DELAY = 1000;
+/** Turns one discussion contributes, so a long conversation does not grow the shared document. */
+export declare const SYNC_TURNS = 20;
+/** Characters one turn contributes; a longer one is cut at the end. */
+export declare const SYNC_TURN_CHARS = 4000;
 /**
  * Collect the fields one page contributes to the copy two machines share.
  * @param state - the page's persisted state.

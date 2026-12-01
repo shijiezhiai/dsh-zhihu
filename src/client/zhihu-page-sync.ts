@@ -2,7 +2,9 @@
  * The page fields two machines share through the reader's vault, and the marker that orders the
  * two copies. Loaded rows and search hits stay on the machine that read them.
  */
-import type { ZhihuSyncDocument, ZhihuSyncMove, ZhihuSyncState } from '@deepseek-ai/dsh-zhihu-plugin/types'
+import type {
+  ZhihuSyncDiscussion, ZhihuSyncDocument, ZhihuSyncMove, ZhihuSyncState, ZhihuSyncTurn,
+} from '@deepseek-ai/dsh-zhihu-plugin/types'
 import type { ZhihuPageState } from './zhihu-page-store.ts'
 
 /** Browser key holding the write instant of the copy this machine last read or wrote. */
@@ -13,6 +15,12 @@ export const SYNC_PUSH_DELAY = 1_000
 
 /** Format this Client writes; the Host refuses any other one. */
 const DOCUMENT_VERSION = 1
+
+/** Turns one discussion contributes, so a long conversation does not grow the shared document. */
+export const SYNC_TURNS = 20
+
+/** Characters one turn contributes; a longer one is cut at the end. */
+export const SYNC_TURN_CHARS = 4_000
 
 /**
  * Collect the fields one page contributes to the copy two machines share.
@@ -27,10 +35,36 @@ export function zhihuSyncedState(state: ZhihuPageState): ZhihuSyncState {
     topic: state.topic ?? '',
     density: state.density ?? 'comfortable',
     scrollTop: state.scrollTop,
-    discussions: state.discussions ?? {},
+    discussions: sharedDiscussions(state.discussions ?? {}),
     moves,
     ...(state.reading === undefined ? {} : { reading: state.reading }),
   }
+}
+
+/**
+ * Cut the turns one discussion contributes to the shared document.
+ * @param turns - every turn the discussion settled.
+ * @returns the last few turns, each cut at the turn limit.
+ */
+function sharedTurns(turns: readonly ZhihuSyncTurn[]): readonly ZhihuSyncTurn[] {
+  return turns.slice(-SYNC_TURNS).map(turn => ({ role: turn.role, text: turn.text.slice(0, SYNC_TURN_CHARS) }))
+}
+
+/**
+ * Carry each discussion with the turns the other machine needs, bounded by the shared limits.
+ * @param discussions - every discussion the page remembers.
+ * @returns the discussions as the shared document holds them.
+ */
+function sharedDiscussions(
+  discussions: Readonly<Record<string, ZhihuSyncDiscussion | string>>,
+): Readonly<Record<string, ZhihuSyncDiscussion | string>> {
+  const shared: Record<string, ZhihuSyncDiscussion | string> = {}
+  for (const [key, record] of Object.entries(discussions)) {
+    shared[key] = typeof record === 'string'
+      ? record
+      : { ...record, ...(record.turns === undefined ? {} : { turns: sharedTurns(record.turns) }) }
+  }
+  return shared
 }
 
 /**

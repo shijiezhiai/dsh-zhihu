@@ -315,6 +315,13 @@ export type ZhihuSyncMove = {
     readonly kind: 'down';
     readonly places: number;
 };
+/** One turn of a discussion as the shared page carries it. */
+export interface ZhihuSyncTurn {
+    /** Who said it: the reader's instruction, or the model's answer. */
+    readonly role: 'user' | 'assistant';
+    /** What that turn said. */
+    readonly text: string;
+}
 /** One discussion as the shared page document carries it. */
 export interface ZhihuSyncDiscussion {
     /** The Session the discussion runs in, as a stored id rather than a Session handle. */
@@ -323,6 +330,11 @@ export interface ZhihuSyncDiscussion {
     readonly row: ZhihuFeedRow;
     /** When it opened, in epoch milliseconds. */
     readonly openedAt: number;
+    /**
+     * The turns the discussion settled, so another machine reads its conclusion without the Session
+     * this one keeps it in. A discussion still running carries the turns settled so far.
+     */
+    readonly turns?: readonly ZhihuSyncTurn[];
 }
 /** The row a page left open and how far into its body the reader got. */
 export interface ZhihuSyncReading {
@@ -333,8 +345,8 @@ export interface ZhihuSyncReading {
 }
 /**
  * The page fields two machines share: the lane on screen, how the lists pack, what each row
- * discusses, how the lanes moved, and which row a reader left open. Loaded rows and search hits
- * stay on the machine that read them.
+ * discusses and what those discussions concluded, how the lanes moved, and which row a reader left
+ * open. Loaded rows and search hits stay on the machine that read them.
  */
 export interface ZhihuSyncState {
     /** The lane on screen. */

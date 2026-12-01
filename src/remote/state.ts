@@ -2,7 +2,7 @@
 import { RemoteError } from '@deepseek-ai/dsh-typert-protocol'
 import type {
   ZhihuFeedRow, ZhihuSyncDensity, ZhihuSyncDiscussion, ZhihuSyncDocument, ZhihuSyncMove,
-  ZhihuSyncReading, ZhihuSyncState, ZhihuSyncTab,
+  ZhihuSyncReading, ZhihuSyncState, ZhihuSyncTab, ZhihuSyncTurn,
 } from './types.ts'
 
 /** Format version this Host writes and reads. */
@@ -13,6 +13,8 @@ const TABS: readonly ZhihuSyncTab[] = ['recommend', 'hot', 'follow', 'topic', 's
 const DENSITIES: readonly ZhihuSyncDensity[] = ['compact', 'comfortable']
 
 const ROW_KINDS: readonly ZhihuFeedRow['kind'][] = ['question', 'answer', 'article']
+
+const TURN_ROLES: readonly ZhihuSyncTurn['role'][] = ['user', 'assistant']
 
 /**
  * Tell whether a parsed value is a JSON object.
@@ -84,6 +86,24 @@ function readMove(value: unknown): ZhihuSyncMove | undefined {
 }
 
 /**
+ * Read the turns a discussion carries, dropping the ones that say nothing.
+ * @param value - value from the stored document.
+ * @returns the turns, or undefined when the field names no list.
+ */
+function readTurns(value: unknown): readonly ZhihuSyncTurn[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  const turns: ZhihuSyncTurn[] = []
+  for (const entry of value) {
+    if (!isRecord(entry)) continue
+    const role = TURN_ROLES.find(candidate => candidate === entry.role)
+    const said = text(entry.text)
+    if (role === undefined || said === undefined || said === '') continue
+    turns.push({ role, text: said })
+  }
+  return turns
+}
+
+/**
  * Read one discussion, which the page stores either as the entry or as the Session id alone.
  * @param value - value from the stored document.
  * @returns the record, or undefined when nothing readable is left of it.
@@ -96,7 +116,8 @@ function readDiscussion(value: unknown): ZhihuSyncDiscussion | string | undefine
   const row = readRow(value.row)
   const openedAt = count(value.openedAt)
   if (sessionId === undefined || row === undefined || openedAt === undefined) return undefined
-  return { sessionId, row, openedAt }
+  const turns = readTurns(value.turns)
+  return { sessionId, row, openedAt, ...(turns === undefined ? {} : { turns }) }
 }
 
 /**

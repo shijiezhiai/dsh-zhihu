@@ -2,6 +2,12 @@
 
 Every tag publishes the prebuilt tarball the plugin-market entry installs, at `https://github.com/shijiezhiai/dsh-zhihu/releases/download/v<version>/dsh-zhihu.tgz`; the asset name stays `dsh-zhihu.tgz`, so a version is identified by its URL.
 
+## 1.26.0
+
+### Added
+
+- The shared page now carries what each discussion concluded: every entry records the turns the Session reached, and `zhihu-page.json` keeps the last 20 turns of each, cut to 4000 characters, so a second machine reads the conclusion without the Session that produced it. A row opened there shows the turns this machine's Session does not hold as carried from another machine, an export files them with the rest, and continuing the discussion joins the new turns to them instead of replacing them.
+
 ## 1.25.0
 
 ### Added

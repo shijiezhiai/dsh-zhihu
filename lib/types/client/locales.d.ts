@@ -121,6 +121,7 @@ export declare const en: {
     'discussion.doubt': string;
     'discussion.reused': string;
     'discussion.opening': string;
+    'discussion.carried': string;
     'discussion.failed': string;
     'discussion.seconds': string;
     'discussion.stalled': string;

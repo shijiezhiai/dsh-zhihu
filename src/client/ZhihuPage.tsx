@@ -53,8 +53,11 @@ import {
   zhihuSyncedState,
 } from './zhihu-page-sync.ts'
 import {
+  zhihuCarriedTurns,
   zhihuDiscussionEntry,
   zhihuDiscussionSession,
+  zhihuDiscussionTurns,
+  zhihuMergedTurns,
   zhihuLane,
   zhihuSearchTabs,
   zhihuTopicTabs,
@@ -974,6 +977,21 @@ export function ZhihuPage(
     release()
   }, [actions, chat, opened, release])
 
+  // Every turn the reader's discussion settles reaches the page's state as it lands, so the copy
+  // another machine opens carries the conversation without waiting for this row to be closed.
+  useEffect(() => {
+    if (chat.status !== 'ready' || chat.seat === undefined || opened === null) return
+    const seat = chat.seat
+    const key = zhihuRowKey(opened.row)
+    const file = (): void => {
+      const turns = seat.transcript()
+      if (turns.length === 0) return
+      actions.noted(key, lastAnswerLine(turns), turns)
+    }
+    file()
+    return seat.reference.binding.eventSource.subscribe(file)
+  }, [actions, chat, opened])
+
   // The deployment's passage cap arrives with the first Remote answer; a page that closes first drops it.
   useEffect(() => {
     let live = true
@@ -1107,12 +1125,18 @@ export function ZhihuPage(
    * @returns every settled turn in order, empty when the row never held one.
    */
   const settledTurns = useCallback((row: ZhihuFeedRow): readonly ZhihuDiscussionTurn[] => {
+    const record = discussions?.[zhihuRowKey(row)]
     const seat = chat.status === 'ready' ? chat.seat : undefined
+    let live: readonly ZhihuDiscussionTurn[]
     if (seat !== undefined && opened !== null && zhihuRowKey(opened.row) === zhihuRowKey(row)) {
-      return seat.transcript()
+      live = seat.transcript()
+    } else {
+      const known = zhihuDiscussionSession(record)
+      live = known === undefined ? [] : discussion.transcript(known)
     }
-    const known = zhihuDiscussionSession(discussions?.[zhihuRowKey(row)])
-    return known === undefined ? [] : discussion.transcript(known)
+    // A Session this machine never held, or one the Host no longer lists, leaves the turns the
+    // shared page carried: that is the conclusion the reader reads here or files in their note.
+    return zhihuMergedTurns(zhihuDiscussionTurns(record), live)
   }, [chat, discussion, discussions, opened])
 
   /**
@@ -1289,6 +1313,12 @@ export function ZhihuPage(
 
   if (opened !== null) {
     const seat = chat.status === 'ready' ? chat.seat : undefined
+    // Turns the Session this machine holds says nothing about were carried with the shared page:
+    // they are the conclusion another machine reached, shown until the reader opens their own.
+    const carried = zhihuCarriedTurns(
+      zhihuDiscussionTurns(discussions?.[zhihuRowKey(opened.row)]),
+      seat?.transcript() ?? [],
+    )
     return (
       <section
         className={css.page}
@@ -1354,6 +1384,19 @@ export function ZhihuPage(
                   <p className={css.reason}>{chat.reason ?? stallLine(discussion, t)}</p>
                   <Button variant="outline" size="sm" onClick={() => { void discuss(opened.row) }}>{t('panel.retry')}</Button>
                 </>
+              )}
+              {carried.length > 0 && (
+                <section className={css.carried} data-zhihu-carried="">
+                  <p className={css.state}>{t('discussion.carried')}</p>
+                  {carried.map((turn, index) => (
+                    <p key={`${turn.role}:${String(index)}`} className={css.carriedTurn}>
+                      <span className={css.carriedRole}>
+                        {turn.role === 'user' ? t('export.question') : t('export.answer')}
+                      </span>
+                      {turn.text}
+                    </p>
+                  ))}
+                </section>
               )}
               {seat !== undefined && (
                 <>

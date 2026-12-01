@@ -142,6 +142,32 @@
   min-height: 0;
 }
 
+.carried {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 40%;
+  overflow-y: auto;
+  padding: 8px 10px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-2);
+}
+
+.carriedTurn {
+  margin: 0;
+  font-size: var(--dsw-font-xs-13);
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.carriedRole {
+  margin-right: 6px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-secondary);
+}
+
 .chips {
   display: flex;
   flex: none;

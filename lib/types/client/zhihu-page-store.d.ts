@@ -8,7 +8,7 @@
  */
 import { type EngineStoreHandle } from '@deepseek-ai/dsh-client-store';
 import type { SessionId } from '@deepseek-ai/dsh-session/types';
-import type { ZhihuFeedRow, ZhihuFeedSort, ZhihuFeedTimeWindow, ZhihuSyncMove, ZhihuSyncState } from '@deepseek-ai/dsh-zhihu-plugin/types';
+import type { ZhihuFeedRow, ZhihuFeedSort, ZhihuFeedTimeWindow, ZhihuSyncMove, ZhihuSyncState, ZhihuSyncTurn } from '@deepseek-ai/dsh-zhihu-plugin/types';
 import type { ZhihuQuoteSource } from './zhihu-quote.ts';
 /** The lanes the page pages through the feed Remote. */
 export type ZhihuFeedTab = 'recommend' | 'hot' | 'follow' | 'topic';
@@ -67,6 +67,11 @@ export interface ZhihuDiscussionEntry {
     readonly openedAt: number;
     /** The first line of the last answer the reader left it at, when one settled. */
     readonly lastLine?: string;
+    /**
+     * The turns the discussion settled, so the row's conclusion outlives the Session: another machine
+     * reads it out of the shared page, and a note filed here files it again.
+     */
+    readonly turns?: readonly ZhihuSyncTurn[];
 }
 /**
  * One discussion as persisted: the entry, or the Session id alone that a state written before the
@@ -79,6 +84,26 @@ export type ZhihuDiscussionRecord = ZhihuDiscussionEntry | string;
  * @returns the entry, or undefined for the Session id alone a legacy state wrote.
  */
 export declare function zhihuDiscussionEntry(record: ZhihuDiscussionRecord | undefined): ZhihuDiscussionEntry | undefined;
+/**
+ * Read the turns a persisted discussion already settled.
+ * @param record - one discussion as the store holds it.
+ * @returns its turns, empty when nothing was filed or the state predates them.
+ */
+export declare function zhihuDiscussionTurns(record: ZhihuDiscussionRecord | undefined): readonly ZhihuSyncTurn[];
+/**
+ * Join the turns a Session holds to the ones a discussion already settled.
+ * @param kept - the turns the store holds for that row, possibly carried from another machine.
+ * @param incoming - the turns the Session this machine holds reports.
+ * @returns every turn in order, each named once as that Session grows.
+ */
+export declare function zhihuMergedTurns(kept: readonly ZhihuSyncTurn[], incoming: readonly ZhihuSyncTurn[]): readonly ZhihuSyncTurn[];
+/**
+ * Read the turns of a shared discussion that this machine's Session says nothing about.
+ * @param kept - the turns the store holds for that row.
+ * @param live - the turns the Session this machine holds reports.
+ * @returns the conclusion another machine reached, empty when this one holds all of it.
+ */
+export declare function zhihuCarriedTurns(kept: readonly ZhihuSyncTurn[], live: readonly ZhihuSyncTurn[]): readonly ZhihuSyncTurn[];
 /**
  * Read the Session one persisted discussion runs in.
  * @param record - one discussion as the store holds it.
@@ -313,12 +338,13 @@ export type ZhihuPageActions = {
      */
     remember(draft: ZhihuPageState, key: string, entry: ZhihuDiscussionEntry): void;
     /**
-     * Record the answer the reader left one discussion at.
+     * Record the turns one discussion settled, and the answer the reader left it at.
      * @param draft - the current state.
      * @param key - the row's discussion key.
-     * @param line - the first line of its last answer.
+     * @param line - the first line of its last answer, when one settled.
+     * @param turns - the turns settled so far, which the shared page carries to the other machine.
      */
-    noted(draft: ZhihuPageState, key: string, line: string): void;
+    noted(draft: ZhihuPageState, key: string, line: string | undefined, turns?: readonly ZhihuSyncTurn[]): void;
     /**
      * Drop one discussion from the page, once the Session it ran in was filed away.
      * @param draft - the current state.
