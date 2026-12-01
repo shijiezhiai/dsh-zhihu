@@ -11,6 +11,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import type {} from '../service/index.ts'
 import { ZhihuCachedTransport } from './cache.ts'
+import { ZhihuContentCache } from './content-cache.ts'
 import { ZhihuHttpClient } from './client.ts'
 import { systemClock } from './clock.ts'
 import { ZhihuHttpProvider } from './provider.ts'
@@ -20,6 +21,8 @@ const MAX_NODE_TIMER_DELAY_MS = 2_147_483_647
 
 export { ZhihuCachedTransport } from './cache.ts'
 export type { ZhihuCachedTransportOptions } from './cache.ts'
+export { ZhihuContentCache } from './content-cache.ts'
+export type { ZhihuContentCacheOptions } from './content-cache.ts'
 export { ZhihuHttpClient } from './client.ts'
 export type { ZhihuHttpClientOptions } from './client.ts'
 export { systemClock } from './clock.ts'
@@ -62,6 +65,11 @@ export interface Config {
   /** How long one response stays usable for an identical request, in milliseconds; 0 disables the cache. */
   readonly cacheTtlMs?: number
   /**
+   * How long a read body stays usable in memory, in milliseconds, so reopening a row costs no
+   * request; 0 reads it from Zhihu every time.
+   */
+  readonly contentTtlMs?: number
+  /**
    * Longest `Retry-After` wait a throttled request absorbs before it is sent once more, in
    * milliseconds; 0 reports every throttled request immediately without a resend.
    */
@@ -82,6 +90,7 @@ export const Config: z<Config> = z.object({
   searchScanPages: z.number().default(3),
   commentPages: z.number().default(3),
   cacheTtlMs: z.number().default(60_000),
+  contentTtlMs: z.number().default(21_600_000),
   retryCeilingMs: z.number().default(30_000),
   userAgent: z.string().default(DEFAULT_USER_AGENT),
 })
@@ -122,6 +131,7 @@ export function apply(ctx: Context, config: Config): void {
   assertPositiveInteger('searchScanPages', resolved.searchScanPages)
   assertPositiveInteger('commentPages', resolved.commentPages)
   assertCacheTtlMs(resolved.cacheTtlMs)
+  assertCacheTtlMs(resolved.contentTtlMs)
   assertRetryCeilingMs(resolved.retryCeilingMs)
   assertCredentialName(resolved.credential)
   assertUserAgent(resolved.userAgent)
@@ -136,6 +146,9 @@ export function apply(ctx: Context, config: Config): void {
   const transport = resolved.cacheTtlMs === 0
     ? client
     : new ZhihuCachedTransport({ inner: client, clock: systemClock, ttlMs: resolved.cacheTtlMs })
+  const content = resolved.contentTtlMs === 0
+    ? undefined
+    : new ZhihuContentCache({ clock: systemClock, ttlMs: resolved.contentTtlMs })
   ctx.zhihu.registerProvider(new ZhihuHttpProvider({
     transport,
     maxContentChars: resolved.maxContentChars,
@@ -144,6 +157,7 @@ export function apply(ctx: Context, config: Config): void {
     answerLimit: resolved.answerLimit,
     searchScanPages: resolved.searchScanPages,
     commentPages: resolved.commentPages,
+    ...(content === undefined ? {} : { content }),
   }))
 }
 

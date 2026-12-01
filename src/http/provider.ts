@@ -33,6 +33,7 @@ import {
   type ZhihuVoteRequest,
   type ZhihuVoteResult,
 } from '../service/index.ts'
+import type { ZhihuContentCache } from './content-cache.ts'
 import { capText, toPlainText, toSearchText } from './html.ts'
 import { toMarkdown } from './markdown.ts'
 import type {
@@ -96,6 +97,8 @@ export interface ZhihuHttpProviderOptions {
   readonly searchScanPages: number
   /** Pages one `comments()` call may read: the endpoint answers at most ten comments per page. */
   readonly commentPages: number
+  /** Cache answering a repeated read of one content, when the deployment configured a lifetime. */
+  readonly content?: ZhihuContentCache
 }
 
 /** The Zhihu HTTP provider, registered into `ctx.zhihu`. */
@@ -181,6 +184,20 @@ export class ZhihuHttpProvider implements ZhihuProvider {
    * @returns the read result with plain text capped by `maxContentChars`.
    */
   async read(request: ZhihuReadRequest, signal?: AbortSignal): Promise<ZhihuReadResult> {
+    const cached = this.options.content?.get(request)
+    if (cached !== undefined) return cached
+    const result = await this.readFromZhihu(request, signal)
+    this.options.content?.set(request, result)
+    return result
+  }
+
+  /**
+   * Read one content from Zhihu, bypassing the content cache.
+   * @param request - the content to read.
+   * @param signal - cancellation of the call.
+   * @returns the read result.
+   */
+  private async readFromZhihu(request: ZhihuReadRequest, signal: AbortSignal | undefined): Promise<ZhihuReadResult> {
     switch (request.kind) {
       case 'question': return await this.readQuestion(request, signal)
       case 'answer': return await this.readAnswer(request, signal)
@@ -280,6 +297,7 @@ export class ZhihuHttpProvider implements ZhihuProvider {
   async collect(request: ZhihuCollectRequest, signal?: AbortSignal): Promise<ZhihuCollectResult> {
     if (request.collected) await this.options.transport.post<unknown>(collectionAddUrl(request), undefined, signal)
     else await this.options.transport.delete<unknown>(collectionRemoveUrl(request), signal)
+    this.options.content?.forget(request.kind, request.id)
     return { collected: request.collected }
   }
 
@@ -326,6 +344,7 @@ export class ZhihuHttpProvider implements ZhihuProvider {
    */
   async vote(request: ZhihuVoteRequest, signal?: AbortSignal): Promise<ZhihuVoteResult> {
     const body = await this.options.transport.post<ZhihuVoteBody>(voteUrl(request), voteBody(request), signal)
+    this.options.content?.forget(request.kind, request.id)
     return {
       ...(body.voteup_count === undefined ? {} : { voteupCount: body.voteup_count }),
       voted: body.voting === undefined ? request.vote === 'up' : body.voting === 1,

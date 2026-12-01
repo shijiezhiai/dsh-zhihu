@@ -5,6 +5,7 @@
  * @module @deepseek-ai/dsh-zhihu-plugin/http/provider
  */
 import { type ZhihuCollectRequest, type ZhihuCollectResult, type ZhihuCollection, type ZhihuCollectionsRequest, type ZhihuCommentsPage, type ZhihuCommentsRequest, type ZhihuCreateCollectionRequest, type ZhihuFeedPage, type ZhihuFeedRequest, type ZhihuHeldRequest, type ZhihuHeldResult, type ZhihuProvider, type ZhihuReadRequest, type ZhihuReadResult, type ZhihuRepliesRequest, type ZhihuSearchPage, type ZhihuSearchRequest, type ZhihuVoteRequest, type ZhihuVoteResult } from '../service/index.ts';
+import type { ZhihuContentCache } from './content-cache.ts';
 import type { ZhihuTransport } from './types.ts';
 /** Construction inputs for {@link ZhihuHttpProvider}. */
 export interface ZhihuHttpProviderOptions {
@@ -22,6 +23,8 @@ export interface ZhihuHttpProviderOptions {
     readonly searchScanPages: number;
     /** Pages one `comments()` call may read: the endpoint answers at most ten comments per page. */
     readonly commentPages: number;
+    /** Cache answering a repeated read of one content, when the deployment configured a lifetime. */
+    readonly content?: ZhihuContentCache;
 }
 /** The Zhihu HTTP provider, registered into `ctx.zhihu`. */
 export declare class ZhihuHttpProvider implements ZhihuProvider {
@@ -63,6 +66,13 @@ export declare class ZhihuHttpProvider implements ZhihuProvider {
      * @returns the read result with plain text capped by `maxContentChars`.
      */
     read(request: ZhihuReadRequest, signal?: AbortSignal): Promise<ZhihuReadResult>;
+    /**
+     * Read one content from Zhihu, bypassing the content cache.
+     * @param request - the content to read.
+     * @param signal - cancellation of the call.
+     * @returns the read result.
+     */
+    private readFromZhihu;
     /**
      * Search Zhihu content, dropping every non-content entry. The endpoint answers one
      * relevance-ordered page and ignores every sort and date parameter, so an order or a window is

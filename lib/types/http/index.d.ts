@@ -10,6 +10,8 @@ import z from '@deepseek-ai/schemastery';
 import type { CookieSource } from './types.ts';
 export { ZhihuCachedTransport } from './cache.ts';
 export type { ZhihuCachedTransportOptions } from './cache.ts';
+export { ZhihuContentCache } from './content-cache.ts';
+export type { ZhihuContentCacheOptions } from './content-cache.ts';
 export { ZhihuHttpClient } from './client.ts';
 export type { ZhihuHttpClientOptions } from './client.ts';
 export { systemClock } from './clock.ts';
@@ -47,6 +49,11 @@ export interface Config {
     readonly commentPages?: number;
     /** How long one response stays usable for an identical request, in milliseconds; 0 disables the cache. */
     readonly cacheTtlMs?: number;
+    /**
+     * How long a read body stays usable in memory, in milliseconds, so reopening a row costs no
+     * request; 0 reads it from Zhihu every time.
+     */
+    readonly contentTtlMs?: number;
     /**
      * Longest `Retry-After` wait a throttled request absorbs before it is sent once more, in
      * milliseconds; 0 reports every throttled request immediately without a resend.

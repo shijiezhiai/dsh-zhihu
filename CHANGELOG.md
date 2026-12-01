@@ -2,6 +2,12 @@
 
 Every tag publishes the prebuilt tarball the plugin-market entry installs, at `https://github.com/shijiezhiai/dsh-zhihu/releases/download/v<version>/dsh-zhihu.tgz`; the asset name stays `dsh-zhihu.tgz`, so a version is identified by its URL.
 
+## 1.27.0
+
+### Added
+
+- A body the Host read stays in memory for `http.contentTtlMs` (default 6 hours, `0` disables it), so reopening that row, switching between rows or restoring the page no longer asks Zhihu again. A vote or a collection change on that content drops the copy, so the state the row shows stays current.
+
 ## 1.26.0
 
 ### Added
