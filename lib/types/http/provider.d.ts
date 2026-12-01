@@ -4,7 +4,7 @@
  * link is built from a lossless id.
  * @module @deepseek-ai/dsh-zhihu-plugin/http/provider
  */
-import { type ZhihuCollectRequest, type ZhihuCollectResult, type ZhihuCollection, type ZhihuCollectionsRequest, type ZhihuCommentsPage, type ZhihuCommentsRequest, type ZhihuCreateCollectionRequest, type ZhihuFeedPage, type ZhihuFeedRequest, type ZhihuProvider, type ZhihuReadRequest, type ZhihuReadResult, type ZhihuRepliesRequest, type ZhihuSearchPage, type ZhihuSearchRequest, type ZhihuVoteRequest, type ZhihuVoteResult } from '../service/index.ts';
+import { type ZhihuCollectRequest, type ZhihuCollectResult, type ZhihuCollection, type ZhihuCollectionsRequest, type ZhihuCommentsPage, type ZhihuCommentsRequest, type ZhihuCreateCollectionRequest, type ZhihuFeedPage, type ZhihuFeedRequest, type ZhihuHeldRequest, type ZhihuHeldResult, type ZhihuProvider, type ZhihuReadRequest, type ZhihuReadResult, type ZhihuRepliesRequest, type ZhihuSearchPage, type ZhihuSearchRequest, type ZhihuVoteRequest, type ZhihuVoteResult } from '../service/index.ts';
 import type { ZhihuTransport } from './types.ts';
 /** Construction inputs for {@link ZhihuHttpProvider}. */
 export interface ZhihuHttpProviderOptions {
@@ -113,6 +113,15 @@ export declare class ZhihuHttpProvider implements ZhihuProvider {
      * @returns the membership the call left.
      */
     collect(request: ZhihuCollectRequest, signal?: AbortSignal): Promise<ZhihuCollectResult>;
+    /**
+     * Ask each named collection whether it holds one content. Zhihu answers membership one collection
+     * at a time and reports it as `is_favorited`, so a reader with many collections costs one request
+     * per collection; the calls go through the transport's queue, which spaces them.
+     * @param request - the content and the collections to ask about.
+     * @param signal - cancellation of the calls.
+     * @returns the subset of those collections that holds it, in the requested order.
+     */
+    held(request: ZhihuHeldRequest, signal?: AbortSignal): Promise<ZhihuHeldResult>;
     /**
      * Create one private collection on the reader's account. The endpoint answers with the new
      * collection wrapped in a `collection` member, which is where its id comes from.

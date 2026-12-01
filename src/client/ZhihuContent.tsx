@@ -9,7 +9,8 @@ import type { RemoteFailure } from '@deepseek-ai/dsh-api-remotes/client'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import type {
   ZhihuCollectQuery, ZhihuCollectResult, ZhihuCollectionRow, ZhihuCollectionsResult,
-  ZhihuCommentRow, ZhihuCommentsResult, ZhihuFeedRow, ZhihuReadItem, ZhihuVoteQuery, ZhihuVoteResult,
+  ZhihuCommentRow, ZhihuCommentsResult, ZhihuFeedRow, ZhihuHeldQuery, ZhihuHeldResult, ZhihuReadItem,
+  ZhihuVoteQuery, ZhihuVoteResult,
 } from '@deepseek-ai/dsh-zhihu-plugin/types'
 import type { ZhihuPageOutcome } from './zhihu-page-face.ts'
 import { zhihuPanelFailureLine } from './zhihu-panel-failure.ts'
@@ -453,24 +454,25 @@ interface ZhihuVoteState {
  * Render one row's upvote count, with the reader's own vote button when the seat offers one.
  *
  * Zhihu names the vote to hold rather than a toggle, so a second click withdraws the first; a
- * repeated `up` leaves the account where it was. The payload of a read never says whether this
- * reader already voted, so the button starts as a plain upvote and reports the state the answer
- * named once one has been cast.
+ * repeated `up` leaves the account where it was. The read reports the vote this reader already
+ * holds, so a reopened row shows the state the account is in.
  * @param props.kind - content kind the row links to; a question is followed, not voted on.
  * @param props.id - lossless content id.
  * @param props.count - upvote count the read reported.
+ * @param props.voted - true when the read reported this reader's own upvote.
  * @param props.t - copy of the Zhihu namespace.
  * @param props.cast - casts or withdraws the reader's vote; omitted where the seat cannot vote.
  * @returns the count, and the button when a vote is possible.
  */
-function ZhihuVote({ kind, id, count, t, cast }: {
+function ZhihuVote({ kind, id, count, voted, t, cast }: {
   readonly kind: ZhihuFeedRow['kind']
   readonly id: string
   readonly count: number
+  readonly voted: boolean
   readonly t: ZhihuTranslate
   readonly cast?: (query: ZhihuVoteQuery) => Promise<ZhihuPageOutcome<ZhihuVoteResult>>
 }): ReactNode {
-  const [state, setState] = useState<ZhihuVoteState>({ count, voted: false, busy: false })
+  const [state, setState] = useState<ZhihuVoteState>({ count, voted, busy: false })
   const votable = cast !== undefined && kind !== 'question'
   const label = (total: number): string => total === 1 ? t('read.upvotesOne') : t('read.upvotes', { count: total })
   const send = (vote: 'up' | 'none'): void => {
@@ -512,11 +514,28 @@ interface ZhihuCollectionList {
   readonly items: readonly ZhihuCollectionRow[]
 }
 
-/** What one collection change left behind: the collection holding the row, and a refusal to report. */
+/** What one collection change left behind: the collections holding the row, and a refusal to report. */
 interface ZhihuCollectState {
-  readonly saved?: ZhihuCollectionRow
+  /** Lossless ids of the collections holding the row, as far as this surface knows. */
+  readonly saved: readonly string[]
   readonly busy: boolean
   readonly failure?: RemoteFailure
+}
+
+/**
+ * Collections asked about in one membership question. Zhihu answers one collection per request and
+ * the transport spaces requests, so sixteen collections cost sixteen intervals; asking in batches
+ * lets the marks appear while the rest are still being asked about.
+ */
+const HELD_BATCH = 6
+
+/**
+ * @param ids - collection ids known to hold the row.
+ * @param id - collection id to add.
+ * @returns `ids` with `id` at the end, unchanged when it is already there.
+ */
+function withHeld(ids: readonly string[], id: string): readonly string[] {
+  return ids.includes(id) ? ids : [...ids, id]
 }
 
 /** Menu id that names no collection, so a row with nothing to pick still closes the menu. */
@@ -527,23 +546,26 @@ const NEW_COLLECTION = 'new'
 
 /**
  * Render the collection control of one opened row: a button that files the row into one of the
- * reader's collections, and takes it out again when that same collection is picked twice.
+ * reader's collections, and takes it out again when a collection already holding it is picked.
  *
- * A read names no item's memberships, so the check mark follows what this surface did itself; a
- * collection filled on another machine or in the Zhihu app reads as untouched.
+ * A read names no item's memberships, so the opening menu asks each collection whether it holds the
+ * row and marks the ones that answer yes; the marks arrive while the reader is already picking, and
+ * a pick made in the meantime stays marked.
  * @param props.kind - content kind the row links to; a question is followed, not collected.
  * @param props.id - lossless content id.
  * @param props.t - copy of the Zhihu namespace.
  * @param props.collections - lists the reader's own collections.
+ * @param props.held - reports which of those collections hold the row.
  * @param props.collect - adds the row to a collection or removes it again.
  * @param props.create - creates a collection and files the row into it; omitted where the seat cannot write.
  * @returns the button, its menu of collections, and any refusal.
  */
-function ZhihuCollect({ kind, id, t, collections, collect, create }: {
+function ZhihuCollect({ kind, id, t, collections, held, collect, create }: {
   readonly kind: ZhihuCollectQuery['kind']
   readonly id: string
   readonly t: ZhihuTranslate
   readonly collections: () => Promise<ZhihuPageOutcome<ZhihuCollectionsResult>>
+  readonly held: (query: ZhihuHeldQuery) => Promise<ZhihuPageOutcome<ZhihuHeldResult>>
   readonly collect: (query: ZhihuCollectQuery) => Promise<ZhihuPageOutcome<ZhihuCollectResult>>
   readonly create?: ((title: string) => Promise<ZhihuPageOutcome<ZhihuCollectionRow>>) | undefined
 }): ReactNode {
@@ -551,7 +573,7 @@ function ZhihuCollect({ kind, id, t, collections, collect, create }: {
   const [naming, setNaming] = useState(false)
   const [name, setName] = useState('')
   const [list, setList] = useState<ZhihuCollectionList>({ status: 'idle', items: [] })
-  const [state, setState] = useState<ZhihuCollectState>({ busy: false })
+  const [state, setState] = useState<ZhihuCollectState>({ saved: [], busy: false })
   // The list is asked for once per opening: the request settles after the effect ran, so its own
   // status change must not restart it.
   const asked = useRef(false)
@@ -564,11 +586,7 @@ function ZhihuCollect({ kind, id, t, collections, collect, create }: {
       if (!live) return
       if (!outcome.ok) {
         setList({ status: 'idle', items: [] })
-        setState(previous => ({
-          busy: false,
-          ...(previous.saved === undefined ? {} : { saved: previous.saved }),
-          failure: outcome.failure,
-        }))
+        setState(previous => ({ ...previous, busy: false, failure: outcome.failure }))
         return
       }
       setList({ status: 'ready', items: outcome.value.items })
@@ -578,17 +596,45 @@ function ZhihuCollect({ kind, id, t, collections, collect, create }: {
       asked.current = false
     }
   }, [collections, open])
+  // Membership is asked for once the list names the collections, in batches so the marks appear
+  // while the rest are still being asked about. A refusal stops the walk and keeps what it found.
+  const inquiry = useRef(0)
+  useEffect(() => {
+    if (!open || list.status !== 'ready' || list.items.length === 0) return
+    const round = inquiry.current + 1
+    inquiry.current = round
+    let live = true
+    void (async (): Promise<void> => {
+      for (let start = 0; start < list.items.length; start += HELD_BATCH) {
+        const batch = list.items.slice(start, start + HELD_BATCH).map(item => item.id)
+        const outcome = await held({ kind, id, collectionIds: batch })
+        // The reader may have closed the menu, or opened it again, while the walk was in flight.
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- `live` flips in cleanup.
+        if (!live || inquiry.current !== round) return
+        if (!outcome.ok) {
+          setState(previous => ({ ...previous, failure: outcome.failure }))
+          return
+        }
+        const found = outcome.value.held
+        if (found.length === 0) continue
+        setState(previous => ({ ...previous, saved: found.reduce(withHeld, previous.saved) }))
+      }
+    })()
+    return () => { live = false }
+  }, [held, id, kind, list, open])
   const pick = (collectionId: string): void => {
     if (state.busy) return
-    const removing = state.saved?.id === collectionId
-    setState({ busy: true, ...(state.saved === undefined ? {} : { saved: state.saved }) })
+    const removing = state.saved.includes(collectionId)
+    setState(previous => ({ ...previous, busy: true }))
     void collect({ kind, id, collectionId, collected: !removing }).then((outcome) => {
       if (!outcome.ok) {
-        setState({ busy: false, ...(state.saved === undefined ? {} : { saved: state.saved }), failure: outcome.failure })
+        setState(previous => ({ ...previous, busy: false, failure: outcome.failure }))
         return
       }
-      const picked = list.items.find(item => item.id === collectionId)
-      setState({ busy: false, ...(outcome.value.collected && picked !== undefined ? { saved: picked } : {}) })
+      const kept = outcome.value.collected
+        ? withHeld(state.saved, collectionId)
+        : state.saved.filter(entry => entry !== collectionId)
+      setState(previous => ({ ...previous, busy: false, saved: kept }))
     })
   }
   /**
@@ -598,10 +644,10 @@ function ZhihuCollect({ kind, id, t, collections, collect, create }: {
   const createNamed = (): void => {
     const title = name.trim()
     if (state.busy || title.length === 0 || create === undefined) return
-    setState({ busy: true, ...(state.saved === undefined ? {} : { saved: state.saved }) })
+    setState(previous => ({ ...previous, busy: true }))
     void create(title).then((outcome) => {
       if (!outcome.ok) {
-        setState({ busy: false, ...(state.saved === undefined ? {} : { saved: state.saved }), failure: outcome.failure })
+        setState(previous => ({ ...previous, busy: false, failure: outcome.failure }))
         return
       }
       const made = outcome.value
@@ -610,10 +656,14 @@ function ZhihuCollect({ kind, id, t, collections, collect, create }: {
       setName('')
       void collect({ kind, id, collectionId: made.id, collected: true }).then((filed) => {
         if (!filed.ok) {
-          setState({ busy: false, saved: made, failure: filed.failure })
+          setState(previous => ({ ...previous, busy: false, saved: withHeld(previous.saved, made.id), failure: filed.failure }))
           return
         }
-        setState({ busy: false, ...(filed.value.collected ? { saved: made } : {}) })
+        setState(previous => ({
+          ...previous,
+          busy: false,
+          saved: filed.value.collected ? withHeld(previous.saved, made.id) : previous.saved,
+        }))
       })
     })
   }
@@ -627,7 +677,7 @@ function ZhihuCollect({ kind, id, t, collections, collect, create }: {
         open={open}
         onClose={() => { setOpen(false) }}
         items={items}
-        selectedId={state.saved?.id}
+        selectedIds={state.saved}
         onSelect={(collectionId) => {
           setOpen(false)
           if (collectionId === NEW_COLLECTION) {
@@ -647,7 +697,7 @@ function ZhihuCollect({ kind, id, t, collections, collect, create }: {
             aria-label={t('read.collect')}
             onClick={() => { setOpen(!open) }}
           >
-            {state.saved === undefined ? t('read.collect') : t('read.collected')}
+            {state.saved.length === 0 ? t('read.collect') : t('read.collected')}
           </Button>
         )}
       />
@@ -706,12 +756,14 @@ function ZhihuCollect({ kind, id, t, collections, collect, create }: {
  * @param props.onReplies - reads a comment's replies; omitted where the seat has no reply lane.
  * @param props.onVote - casts the reader's own upvote; omitted where the seat cannot write one.
  * @param props.onCollections - lists the reader's own collections; omitted where the seat cannot write.
+ * @param props.onHeld - reports which collections hold the row; omitted where the seat cannot write.
  * @param props.onCollect - files the row into a collection; omitted where the seat cannot write.
  * @param props.onCreateCollection - creates a collection of the reader's account; omitted where the seat cannot write.
  * @returns the opened row.
  */
 export function ZhihuOpenedContent<R extends ZhihuFeedRow>({
-  state, t, onRetry, onAsk, onComments, onReplies, onVote, onCollections, onCollect, onCreateCollection,
+  state, t, onRetry, onAsk, onComments, onReplies, onVote, onCollections, onHeld, onCollect,
+  onCreateCollection,
 }: {
   readonly state: ZhihuOpenedRow<R>
   readonly t: ZhihuTranslate
@@ -721,10 +773,12 @@ export function ZhihuOpenedContent<R extends ZhihuFeedRow>({
   readonly onReplies?: (commentId: string, limit: number) => Promise<ZhihuPageOutcome<ZhihuCommentsResult>>
   readonly onVote?: (query: ZhihuVoteQuery) => Promise<ZhihuPageOutcome<ZhihuVoteResult>>
   readonly onCollections?: () => Promise<ZhihuPageOutcome<ZhihuCollectionsResult>>
+  readonly onHeld?: (query: ZhihuHeldQuery) => Promise<ZhihuPageOutcome<ZhihuHeldResult>>
   readonly onCollect?: (query: ZhihuCollectQuery) => Promise<ZhihuPageOutcome<ZhihuCollectResult>>
   readonly onCreateCollection?: (title: string) => Promise<ZhihuPageOutcome<ZhihuCollectionRow>>
 }): ReactNode {
-  const collectable = onCollections !== undefined && onCollect !== undefined && state.row.kind !== 'question'
+  const collectable = onCollections !== undefined && onHeld !== undefined && onCollect !== undefined
+    && state.row.kind !== 'question'
     ? state.row.kind
     : undefined
   return (
@@ -765,15 +819,18 @@ export function ZhihuOpenedContent<R extends ZhihuFeedRow>({
             kind={state.row.kind}
             id={state.row.id}
             count={state.item.voteupCount}
+            voted={state.item.voted === true}
             t={t}
             {...(onVote === undefined ? {} : { cast: onVote })}
           />
-          {collectable !== undefined && onCollections !== undefined && onCollect !== undefined && (
+          {collectable !== undefined && onCollections !== undefined && onHeld !== undefined
+            && onCollect !== undefined && (
             <ZhihuCollect
               kind={collectable}
               id={state.row.id}
               t={t}
               collections={onCollections}
+              held={onHeld}
               collect={onCollect}
               create={onCreateCollection}
             />

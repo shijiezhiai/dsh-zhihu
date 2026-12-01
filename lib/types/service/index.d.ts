@@ -8,8 +8,8 @@
 import { Context, Service, type Volatile } from '@deepseek-ai/cordis';
 import z from '@deepseek-ai/schemastery';
 import { HarnessError } from '@deepseek-ai/dsh-llm';
-import type { ZhihuCollectRequest, ZhihuCollectResult, ZhihuCollection, ZhihuCollectionsRequest, ZhihuCommentsPage, ZhihuCommentsRequest, ZhihuCreateCollectionRequest, ZhihuErrorCode, ZhihuFeedPage, ZhihuFeedRequest, ZhihuProvider, ZhihuReadRequest, ZhihuReadResult, ZhihuRepliesRequest, ZhihuSearchPage, ZhihuSearchRequest, ZhihuVoteRequest, ZhihuVoteResult } from './types.ts';
-export type { ZhihuCollectableKind, ZhihuCollectRequest, ZhihuCollectResult, ZhihuCollection, ZhihuCollectionsRequest, ZhihuComment, ZhihuCommentsPage, ZhihuCommentsRequest, ZhihuContentKind, ZhihuCreateCollectionRequest, ZhihuErrorCode, ZhihuFeedItem, ZhihuFeedKind, ZhihuFeedPage, ZhihuFeedRequest, ZhihuProvider, ZhihuReadKind, ZhihuReadRequest, ZhihuReadResult, ZhihuRepliesRequest, ZhihuSearchHit, ZhihuSearchPage, ZhihuSearchRequest, ZhihuSearchSort, ZhihuSearchTimeWindow, ZhihuVote, ZhihuVotableKind, ZhihuVoteRequest, ZhihuVoteResult, } from './types.ts';
+import type { ZhihuCollectRequest, ZhihuCollectResult, ZhihuCollection, ZhihuCollectionsRequest, ZhihuCommentsPage, ZhihuCommentsRequest, ZhihuCreateCollectionRequest, ZhihuErrorCode, ZhihuFeedPage, ZhihuFeedRequest, ZhihuHeldRequest, ZhihuHeldResult, ZhihuProvider, ZhihuReadRequest, ZhihuReadResult, ZhihuRepliesRequest, ZhihuSearchPage, ZhihuSearchRequest, ZhihuVoteRequest, ZhihuVoteResult } from './types.ts';
+export type { ZhihuCollectableKind, ZhihuCollectRequest, ZhihuCollectResult, ZhihuCollection, ZhihuCollectionsRequest, ZhihuComment, ZhihuCommentsPage, ZhihuCommentsRequest, ZhihuContentKind, ZhihuCreateCollectionRequest, ZhihuErrorCode, ZhihuFeedItem, ZhihuFeedKind, ZhihuFeedPage, ZhihuFeedRequest, ZhihuHeldRequest, ZhihuHeldResult, ZhihuProvider, ZhihuReadKind, ZhihuReadRequest, ZhihuReadResult, ZhihuRepliesRequest, ZhihuSearchHit, ZhihuSearchPage, ZhihuSearchRequest, ZhihuSearchSort, ZhihuSearchTimeWindow, ZhihuVote, ZhihuVotableKind, ZhihuVoteRequest, ZhihuVoteResult, } from './types.ts';
 /** Construction inputs for {@link ZhihuError}. */
 export interface ZhihuErrorOptions extends ErrorOptions {
     /** Whole seconds Zhihu asked the caller to wait, from its `Retry-After` header. */
@@ -131,6 +131,14 @@ export declare class ZhihuService extends Service {
      * @returns the membership the call left.
      */
     collect(request: ZhihuCollectRequest, signal?: AbortSignal): Promise<ZhihuCollectResult>;
+    /**
+     * Report which of the named collections of the reader hold one content, through the selected
+     * provider.
+     * @param request - the content and the collections to ask about.
+     * @param signal - cancellation of the calls.
+     * @returns the subset that holds it.
+     */
+    held(request: ZhihuHeldRequest, signal?: AbortSignal): Promise<ZhihuHeldResult>;
     /**
      * Create one private collection on the reader's account through the selected provider.
      * @param request - the title the reader typed.

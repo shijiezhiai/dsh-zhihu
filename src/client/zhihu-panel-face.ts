@@ -21,7 +21,8 @@ import type {} from '@deepseek-ai/dsh-zhihu-plugin/remote'
 import { RemoteError } from '@deepseek-ai/dsh-typert-protocol'
 import type {
   ZhihuCollectQuery, ZhihuCollectResult, ZhihuCollectionRow, ZhihuCollectionsResult,
-  ZhihuCommentsResult, ZhihuFeedRow, ZhihuReadItem, ZhihuVoteQuery, ZhihuVoteResult,
+  ZhihuCommentsResult, ZhihuFeedRow, ZhihuHeldQuery, ZhihuHeldResult, ZhihuReadItem, ZhihuVoteQuery,
+  ZhihuVoteResult,
 } from '@deepseek-ai/dsh-zhihu-plugin/types'
 import type { ZhihuPageOutcome } from './zhihu-page-face.ts'
 import type { ZhihuAskOutcome } from './zhihu-ask.ts'
@@ -81,6 +82,12 @@ export interface ZhihuPanelInjected {
    * @returns the membership the call left, or the refusal.
    */
   collect(query: ZhihuCollectQuery): Promise<ZhihuPageOutcome<ZhihuCollectResult>>
+  /**
+   * Report which of the named collections of the reader hold one answer or article.
+   * @param query - content kind, lossless id, and the collection ids to ask about.
+   * @returns the subset that holds it, or the refusal.
+   */
+  held(query: ZhihuHeldQuery): Promise<ZhihuPageOutcome<ZhihuHeldResult>>
 
   /**
    * Create one private collection on the reader's own account.
@@ -280,6 +287,22 @@ export function zhihuPanelFace(
           })
         }
         return remote.collect(query).then(result => result.ok
+          ? { ok: true, value: result.value }
+          : { ok: false, failure: result.error })
+      },
+      held(query) {
+        const remote = resolveRemote()
+        if (remote === undefined) {
+          return Promise.resolve({
+            ok: false,
+            failure: new RemoteError(
+              'zhihu/unavailable',
+              'The Zhihu Remote namespace is not mounted on this Client',
+              { kind: 'held' },
+            ),
+          })
+        }
+        return remote.held(query).then(result => result.ok
           ? { ok: true, value: result.value }
           : { ok: false, failure: result.error })
       },

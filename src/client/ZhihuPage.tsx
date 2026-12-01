@@ -11,7 +11,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { PropsLocale, PropsRenderSlots, PropsRuntime, PropsStore } from '@deepseek-ai/dsh-client-ui-slots'
 import type {
   ZhihuCollectQuery, ZhihuExportDiscussion, ZhihuExportExcerpt, ZhihuFeedRow, ZhihuFeedSort,
-  ZhihuFeedTimeWindow, ZhihuSyncReadResult, ZhihuVoteQuery,
+  ZhihuFeedTimeWindow, ZhihuHeldQuery, ZhihuSyncReadResult, ZhihuVoteQuery,
 } from '@deepseek-ai/dsh-zhihu-plugin/types'
 import type { ZhihuKey } from './locales.ts'
 import { readableBody } from './zhihu-ask.ts'
@@ -940,6 +940,9 @@ export function ZhihuPage(
   /** List the reader's collections; a stable handle keeps the menu from refetching on every render. */
   const loadCollections = useCallback(() => face.collections(), [face])
 
+  /** Report which collections hold the open row; a stable handle keeps the walk from restarting. */
+  const askHeld = useCallback((query: ZhihuHeldQuery) => face.held(query), [face])
+
   /** File the open row into a collection, or take it out again. */
   const castCollect = useCallback(
     (query: ZhihuCollectQuery) => face.collect(query),
@@ -1334,6 +1337,7 @@ export function ZhihuPage(
                 onReplies={loadReplies}
                 onVote={castVote}
                 onCollections={loadCollections}
+                onHeld={askHeld}
                 onCollect={castCollect}
                 onCreateCollection={createCollection}
               />

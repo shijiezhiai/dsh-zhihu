@@ -13,7 +13,8 @@ import type {} from '@deepseek-ai/dsh-zhihu-plugin/remote'
 import type {
   ZhihuClientSettings, ZhihuCollectQuery, ZhihuCollectResult, ZhihuCollectionRow, ZhihuCollectionsResult,
   ZhihuCommentsResult, ZhihuExportQuery, ZhihuExportResult, ZhihuFailureTarget,
-  ZhihuFeedQuery, ZhihuFeedResult, ZhihuFeedRow, ZhihuFeedSort, ZhihuFeedTimeWindow, ZhihuReadItem,
+  ZhihuFeedQuery, ZhihuFeedResult, ZhihuFeedRow, ZhihuFeedSort, ZhihuFeedTimeWindow,
+  ZhihuHeldQuery, ZhihuHeldResult, ZhihuReadItem,
   ZhihuSearchQuery,
   ZhihuSyncDocument, ZhihuSyncReadResult, ZhihuSyncSaveResult,
   ZhihuVoteQuery, ZhihuVoteResult,
@@ -99,6 +100,12 @@ export interface ZhihuPageFace {
    * @returns the membership the call left, or the refusal.
    */
   collect(query: ZhihuCollectQuery): Promise<ZhihuPageOutcome<ZhihuCollectResult>>
+  /**
+   * Report which of the named collections of the reader hold one answer or article.
+   * @param query - content kind, lossless id, and the collection ids to ask about.
+   * @returns the subset that holds it, or the refusal.
+   */
+  held(query: ZhihuHeldQuery): Promise<ZhihuPageOutcome<ZhihuHeldResult>>
 
   /**
    * Create one private collection on the reader's own account.
@@ -220,6 +227,12 @@ export function zhihuPageFace(resolveRemote: () => ClientRemote['zhihu'] | undef
       const remote = resolveRemote()
       if (remote === undefined) return unavailable(query.kind)
       const result = await remote.collect(query)
+      return result.ok ? { ok: true, value: result.value } : { ok: false, failure: result.error }
+    },
+    async held(query) {
+      const remote = resolveRemote()
+      if (remote === undefined) return unavailable('held')
+      const result = await remote.held(query)
       return result.ok ? { ok: true, value: result.value } : { ok: false, failure: result.error }
     },
     async createCollection(title) {

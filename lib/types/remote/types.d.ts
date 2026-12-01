@@ -35,7 +35,7 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
  * for, `search`, or `comments` when the call read a reply thread. One member keeps every failure
  * code's details readable by the same renderer.
  */
-export type ZhihuFailureTarget = ZhihuFeedQuery['kind'] | ZhihuReadQuery['kind'] | 'search' | 'comments' | 'collections' | 'state';
+export type ZhihuFailureTarget = ZhihuFeedQuery['kind'] | ZhihuReadQuery['kind'] | 'search' | 'comments' | 'collections' | 'held' | 'state';
 /** Every failure code this Remote raises from a classified seam error. */
 export type ZhihuRemoteFailureCode = 'zhihu/login-required' | 'zhihu/rate-limited' | 'zhihu/blocked' | 'zhihu/not-found' | 'zhihu/bad-response' | 'zhihu/unavailable' | 'zhihu/export-failed';
 /** Order a `topic` feed lists its entries in. */
@@ -201,6 +201,23 @@ export interface ZhihuCollectQuery {
     /** Whether the item belongs in that collection after the call. */
     readonly collected: boolean;
 }
+/**
+ * One question about which of the reader's own collections hold one content. Zhihu reports
+ * membership one collection at a time, so the caller names the collections to ask about.
+ */
+export interface ZhihuHeldQuery {
+    /** Content kind the question applies to; a question is followed rather than collected. */
+    readonly kind: 'answer' | 'article';
+    /** Provider content id, carried as a string because some ids exceed 2^53. */
+    readonly id: string;
+    /** Lossless decimal ids of the collections to ask about. */
+    readonly collectionIds: readonly string[];
+}
+/** Which of the asked collections hold the content. */
+export interface ZhihuHeldResult {
+    /** The subset of the requested collection ids that hold it, in the requested order. */
+    readonly held: readonly string[];
+}
 /** What one collection change answered. */
 export interface ZhihuCollectResult {
     /** True when the item belongs in the collection after the call. */
@@ -233,6 +250,8 @@ export interface ZhihuReadItem {
     readonly contentTruncated: boolean;
     /** Upvote count of the answer whose text this is; 0 when unavailable. */
     readonly voteupCount: number;
+    /** True when the payload reports this reader has upvoted the content; absent when it reports nothing. */
+    readonly voted?: boolean;
     /** Author display name; empty when the payload carries none. */
     readonly author: string;
     /** Canonical provider URL of the read content. */

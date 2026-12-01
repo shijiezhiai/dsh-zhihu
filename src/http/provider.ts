@@ -19,6 +19,8 @@ import {
   type ZhihuFeedItem,
   type ZhihuFeedPage,
   type ZhihuFeedRequest,
+  type ZhihuHeldRequest,
+  type ZhihuHeldResult,
   type ZhihuProvider,
   type ZhihuReadRequest,
   type ZhihuReadResult,
@@ -41,6 +43,7 @@ import type {
   ZhihuHotItem,
   ZhihuListBody,
   ZhihuMeWire,
+  ZhihuMembershipWire,
   ZhihuMomentItem,
   ZhihuPaging,
   ZhihuRecommendItem,
@@ -281,6 +284,23 @@ export class ZhihuHttpProvider implements ZhihuProvider {
   }
 
   /**
+   * Ask each named collection whether it holds one content. Zhihu answers membership one collection
+   * at a time and reports it as `is_favorited`, so a reader with many collections costs one request
+   * per collection; the calls go through the transport's queue, which spaces them.
+   * @param request - the content and the collections to ask about.
+   * @param signal - cancellation of the calls.
+   * @returns the subset of those collections that holds it, in the requested order.
+   */
+  async held(request: ZhihuHeldRequest, signal?: AbortSignal): Promise<ZhihuHeldResult> {
+    const held: string[] = []
+    for (const collectionId of request.collectionIds) {
+      const body = await this.options.transport.get<ZhihuMembershipWire>(membershipUrl(collectionId, request), signal)
+      if (body.is_favorited === true) held.push(collectionId)
+    }
+    return { held }
+  }
+
+  /**
    * Create one private collection on the reader's account. The endpoint answers with the new
    * collection wrapped in a `collection` member, which is where its id comes from.
    * @param request - the title the reader typed.
@@ -417,7 +437,7 @@ export class ZhihuHttpProvider implements ZhihuProvider {
 
   private async readAnswer(request: ZhihuReadRequest, signal: AbortSignal | undefined): Promise<ZhihuReadResult> {
     const answer = await this.options.transport.get<ZhihuAnswer>(
-      `${API_ROOT}/api/v4/answers/${request.id}?include=content,excerpt,voteup_count,author.name`,
+      `${API_ROOT}/api/v4/answers/${request.id}?include=content,excerpt,voteup_count,author.name,relationship.voting`,
       signal,
     )
     const rendered = this.render(answer.content ?? answer.excerpt ?? '')
@@ -429,6 +449,7 @@ export class ZhihuHttpProvider implements ZhihuProvider {
       contentMarkdown: rendered.markdown,
       contentTruncated: rendered.truncated,
       voteupCount: answer.voteup_count ?? 0,
+      ...(answer.relationship?.voting === undefined ? {} : { voted: answer.relationship.voting === 1 }),
       author: answer.author?.name ?? '',
       url: contentUrl('answer', request.id),
     }
@@ -455,6 +476,7 @@ export class ZhihuHttpProvider implements ZhihuProvider {
       contentMarkdown: rendered.markdown,
       contentTruncated: rendered.truncated,
       voteupCount: object.voteup_count ?? 0,
+      ...(object.voting === undefined ? {} : { voted: object.voting === 1 }),
       author: object.author?.name ?? '',
       url: contentUrl('article', request.id),
     }
@@ -579,6 +601,16 @@ function collectionAddUrl(request: ZhihuCollectRequest): string {
  */
 function collectionRemoveUrl(request: ZhihuCollectRequest): string {
   return `${API_ROOT}/api/v4/collections/${request.collectionId}/contents/${request.id}?content_type=${request.kind}`
+}
+
+/**
+ * Address one content inside one collection, for the membership that endpoint reports.
+ * @param collectionId - lossless decimal id of the collection.
+ * @param request - the content kind and its lossless id.
+ * @returns the absolute request URL.
+ */
+function membershipUrl(collectionId: string, request: ZhihuHeldRequest): string {
+  return `${API_ROOT}/api/v4/collections/${collectionId}/contents/${request.id}?content_type=${request.kind}`
 }
 
 /**

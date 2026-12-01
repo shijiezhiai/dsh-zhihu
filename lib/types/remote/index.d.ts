@@ -2,7 +2,7 @@
 import { Context } from '@deepseek-ai/cordis';
 import z from '@deepseek-ai/schemastery';
 import { TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol';
-import type { ZhihuClientSettings, ZhihuCollectQuery, ZhihuCollectResult, ZhihuCollectionRow, ZhihuCollectionsQuery, ZhihuCollectionsResult, ZhihuCommentsQuery, ZhihuCommentsResult, ZhihuCreateCollectionQuery, ZhihuExportQuery, ZhihuExportResult, ZhihuFeedQuery, ZhihuFeedResult, ZhihuReadItem, ZhihuReadQuery, ZhihuRepliesQuery, ZhihuSearchQuery, ZhihuSearchResult, ZhihuSyncDocument, ZhihuSyncReadResult, ZhihuSyncSaveResult, ZhihuVoteQuery, ZhihuVoteResult } from './types.ts';
+import type { ZhihuClientSettings, ZhihuCollectQuery, ZhihuCollectResult, ZhihuCollectionRow, ZhihuCollectionsQuery, ZhihuCollectionsResult, ZhihuCommentsQuery, ZhihuCommentsResult, ZhihuCreateCollectionQuery, ZhihuExportQuery, ZhihuExportResult, ZhihuFeedQuery, ZhihuFeedResult, ZhihuHeldQuery, ZhihuHeldResult, ZhihuReadItem, ZhihuReadQuery, ZhihuRepliesQuery, ZhihuSearchQuery, ZhihuSearchResult, ZhihuSyncDocument, ZhihuSyncReadResult, ZhihuSyncSaveResult, ZhihuVoteQuery, ZhihuVoteResult } from './types.ts';
 export type * from './types.ts';
 declare module '@deepseek-ai/cordis' {
     interface Context {
@@ -105,6 +105,13 @@ export default class ZhihuController extends TypertRemoteService {
      */
     collect(request: ZhihuCollectQuery): Promise<ZhihuCollectResult>;
     /**
+     * Report which of the named collections of the reader hold one answer or article. Membership is
+     * read-only and costs one request per collection.
+     * @param request - the content and the collections to ask about.
+     * @returns the subset of those collections that hold it.
+     */
+    held(request: ZhihuHeldQuery): Promise<ZhihuHeldResult>;
+    /**
      * File one capture into the Obsidian vault, adding a marked passage to the note it came from.
      * @param request - the opened row plus the body the reader already holds.
      * @returns the vault path that was written.
@@ -162,6 +169,12 @@ export default class ZhihuController extends TypertRemoteService {
      * @returns the seam request.
      */
     private resolveCollect;
+    /**
+     * Validate one membership question before it reaches the seam.
+     * @param request - the wire request.
+     * @returns the seam request.
+     */
+    private resolveHeld;
     private resolveComments;
     /**
      * Validate one read request against this deployment's limits.

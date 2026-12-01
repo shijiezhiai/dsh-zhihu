@@ -20,6 +20,8 @@ import type {
   ZhihuErrorCode,
   ZhihuFeedPage,
   ZhihuFeedRequest,
+  ZhihuHeldRequest,
+  ZhihuHeldResult,
   ZhihuProvider,
   ZhihuReadRequest,
   ZhihuReadResult,
@@ -46,6 +48,8 @@ export type {
   ZhihuFeedKind,
   ZhihuFeedPage,
   ZhihuFeedRequest,
+  ZhihuHeldRequest,
+  ZhihuHeldResult,
   ZhihuProvider,
   ZhihuReadKind,
   ZhihuReadRequest,
@@ -240,6 +244,17 @@ export class ZhihuService extends Service {
    */
   async collect(request: ZhihuCollectRequest, signal?: AbortSignal): Promise<ZhihuCollectResult> {
     return await this.selectProvider().collect(request, signal)
+  }
+
+  /**
+   * Report which of the named collections of the reader hold one content, through the selected
+   * provider.
+   * @param request - the content and the collections to ask about.
+   * @param signal - cancellation of the calls.
+   * @returns the subset that holds it.
+   */
+  async held(request: ZhihuHeldRequest, signal?: AbortSignal): Promise<ZhihuHeldResult> {
+    return await this.selectProvider().held(request, signal)
   }
 
   /**

@@ -10,6 +10,7 @@ import type {
   ZhihuCollectionsResult, ZhihuCommentsQuery, ZhihuCommentsResult, ZhihuCreateCollectionQuery,
   ZhihuExportQuery, ZhihuExportResult,
   ZhihuFailureTarget, ZhihuFeedQuery, ZhihuFeedResult, ZhihuFeedSort, ZhihuFeedTimeWindow,
+  ZhihuHeldQuery, ZhihuHeldResult,
   ZhihuReadItem, ZhihuReadQuery, ZhihuRemoteFailureCode, ZhihuRepliesQuery,
   ZhihuSearchQuery, ZhihuSearchResult, ZhihuSyncDocument, ZhihuSyncReadResult, ZhihuSyncSaveResult,
   ZhihuVoteQuery, ZhihuVoteResult,
@@ -354,6 +355,24 @@ export default class ZhihuController extends TypertRemoteService {
   }
 
   /**
+   * Report which of the named collections of the reader hold one answer or article. Membership is
+   * read-only and costs one request per collection.
+   * @param request - the content and the collections to ask about.
+   * @returns the subset of those collections that hold it.
+   */
+  @Remote
+  async held(request: ZhihuHeldQuery): Promise<ZhihuHeldResult> {
+    const query = this.resolveHeld(request)
+    try {
+      return await this.ctx.zhihu.held(query)
+    } catch (error) {
+      const failure = seamFailure(error, query.kind)
+      if (failure === undefined) throw error
+      throw failure
+    }
+  }
+
+  /**
    * File one capture into the Obsidian vault, adding a marked passage to the note it came from.
    * @param request - the opened row plus the body the reader already holds.
    * @returns the vault path that was written.
@@ -533,6 +552,22 @@ export default class ZhihuController extends TypertRemoteService {
       id: request.id,
       collectionId: request.collectionId,
       collected: request.collected,
+    }
+  }
+
+  /**
+   * Validate one membership question before it reaches the seam.
+   * @param request - the wire request.
+   * @returns the seam request.
+   */
+  private resolveHeld(request: ZhihuHeldQuery): ZhihuHeldQuery {
+    if (request.id.length === 0) {
+      throw new RemoteError('gateway/bad-request', 'id must not be empty', {})
+    }
+    return {
+      kind: readMember(COLLECT_KINDS, request.kind, 'kind'),
+      id: request.id,
+      collectionIds: request.collectionIds.filter(id => id.length > 0),
     }
   }
 

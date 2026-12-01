@@ -2,6 +2,12 @@
 
 Every tag publishes the prebuilt tarball the plugin-market entry installs, at `https://github.com/shijiezhiai/dsh-zhihu/releases/download/v<version>/dsh-zhihu.tgz`; the asset name stays `dsh-zhihu.tgz`, so a version is identified by its URL.
 
+## 1.25.0
+
+### Added
+
+- An opened answer or column post now reports the state this reader already holds: the upvote button shows a vote given elsewhere as given and offers to withdraw it, and the collection menu ticks every collection holding the row, asking the collections in turn as the menu opens (six requests at a time) and ticking each hit as it arrives. A payload that reports no vote, or a collection list that cannot be read, leaves the control as it was.
+
 ## 1.24.0
 
 ### Fixed

@@ -130,6 +130,11 @@ export interface ZhihuReadResult {
   readonly contentTruncated: boolean
   /** Upvote count of the answer whose text this is; 0 when unavailable. */
   readonly voteupCount: number
+  /**
+   * True when the payload reports that this reader has upvoted the content. Absent when the payload
+   * reports nothing about the reader, which a provider that cannot observe it leaves out.
+   */
+  readonly voted?: boolean
   /** Author display name; empty when the payload carries none. */
   readonly author: string
   /** Canonical web URL of the read content. */
@@ -327,6 +332,25 @@ export interface ZhihuCollectRequest {
   readonly collected: boolean
 }
 
+/**
+ * One question about which of the reader's own collections hold one content. Zhihu reports
+ * membership one collection at a time, so the caller names the collections to ask about.
+ */
+export interface ZhihuHeldRequest {
+  /** Which kind of content `id` addresses. */
+  readonly kind: ZhihuCollectableKind
+  /** Lossless decimal content id. */
+  readonly id: string
+  /** Lossless decimal ids of the collections to ask about. */
+  readonly collectionIds: readonly string[]
+}
+
+/** Which of the asked collections hold the content. */
+export interface ZhihuHeldResult {
+  /** The subset of the requested collection ids that hold it, in the requested order. */
+  readonly held: readonly string[]
+}
+
 /** What one collection change answered. */
 export interface ZhihuCollectResult {
   /** True when the item belongs in the collection after the call. */
@@ -394,6 +418,13 @@ export interface ZhihuProvider {
    * @returns the membership the call left.
    */
   collect(request: ZhihuCollectRequest, signal?: AbortSignal): Promise<ZhihuCollectResult>
+  /**
+   * Report which of the named collections of the reader hold one content.
+   * @param request - the content and the collections to ask about.
+   * @param signal - cancellation of the call; a provider must stop its own work when it aborts.
+   * @returns the subset that holds it.
+   */
+  held(request: ZhihuHeldRequest, signal?: AbortSignal): Promise<ZhihuHeldResult>
 
   /**
    * Create one private collection on the reader's account.

@@ -65,6 +65,11 @@ export interface ZhihuCollectionWire {
     /** Number of items the collection holds. */
     readonly item_count?: number;
 }
+/** Whether one collection of the reader holds one content, as the contents endpoint reports it. */
+export interface ZhihuMembershipWire {
+    /** True when that collection holds the content named by the request. */
+    readonly is_favorited?: boolean;
+}
 /** The answer of a collection created on the reader's account. */
 export interface ZhihuCollectionCreatedWire {
     /** The new collection; absent when the API answers with an error object instead. */
@@ -163,6 +168,14 @@ export interface ZhihuAnswer {
         readonly title?: string;
         readonly id?: string | number;
     };
+    /**
+     * The caller's own relation to the answer. `voting` is reported only when the request asks for it
+     * through `include=relationship.voting`, and 0 and 1 are the answer for a withdrawn and a cast
+     * upvote.
+     */
+    readonly relationship?: {
+        readonly voting?: number;
+    };
 }
 /** The `object` member of one search entry. */
 export interface ZhihuSearchObject {
@@ -184,6 +197,11 @@ export interface ZhihuSearchObject {
     readonly author?: {
         readonly name?: string;
     };
+    /**
+     * State the caller holds on this content: 1 when upvoted, 0 when not. Search reports it without
+     * being asked, which is the only place an article's own upvote state is available.
+     */
+    readonly voting?: number;
 }
 /** The `author` of one comment; the comment payload carries it flat, unlike an answer's. */
 export interface ZhihuCommentAuthor {
