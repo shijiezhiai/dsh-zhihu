@@ -12,6 +12,8 @@ export { ZhihuCachedTransport } from './cache.ts';
 export type { ZhihuCachedTransportOptions } from './cache.ts';
 export { ZhihuContentCache } from './content-cache.ts';
 export type { ZhihuContentCacheOptions } from './content-cache.ts';
+export { ZhihuMembershipCache } from './membership-cache.ts';
+export type { ZhihuMembershipCacheOptions } from './membership-cache.ts';
 export { ZhihuHttpClient } from './client.ts';
 export type { ZhihuHttpClientOptions } from './client.ts';
 export { systemClock } from './clock.ts';
@@ -54,6 +56,11 @@ export interface Config {
      * request; 0 reads it from Zhihu every time.
      */
     readonly contentTtlMs?: number;
+    /**
+     * How long one answer about a collection holding a row stays usable in memory, in milliseconds,
+     * so reopening the collect menu costs no request per collection; 0 asks every time.
+     */
+    readonly membershipTtlMs?: number;
     /**
      * Longest `Retry-After` wait a throttled request absorbs before it is sent once more, in
      * milliseconds; 0 reports every throttled request immediately without a resend.

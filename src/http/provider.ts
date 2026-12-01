@@ -34,6 +34,7 @@ import {
   type ZhihuVoteResult,
 } from '../service/index.ts'
 import type { ZhihuContentCache } from './content-cache.ts'
+import type { ZhihuMembershipCache } from './membership-cache.ts'
 import { capText, toPlainText, toSearchText } from './html.ts'
 import { toMarkdown } from './markdown.ts'
 import type {
@@ -99,6 +100,8 @@ export interface ZhihuHttpProviderOptions {
   readonly commentPages: number
   /** Cache answering a repeated read of one content, when the deployment configured a lifetime. */
   readonly content?: ZhihuContentCache
+  /** Cache answering a repeated collection-membership question, when the deployment configured a lifetime. */
+  readonly membership?: ZhihuMembershipCache
 }
 
 /** The Zhihu HTTP provider, registered into `ctx.zhihu`. */
@@ -297,6 +300,7 @@ export class ZhihuHttpProvider implements ZhihuProvider {
     if (request.collected) await this.options.transport.post<unknown>(collectionAddUrl(request), undefined, signal)
     else await this.options.transport.delete<unknown>(collectionRemoveUrl(request), signal)
     this.options.content?.forget(request.kind, request.id)
+    this.options.membership?.forget(request.kind, request.id)
     return { collected: request.collected }
   }
 
@@ -309,12 +313,19 @@ export class ZhihuHttpProvider implements ZhihuProvider {
    * @returns the subset of those collections that holds it, in the requested order.
    */
   async held(request: ZhihuHeldRequest, signal?: AbortSignal): Promise<ZhihuHeldResult> {
-    const held: string[] = []
+    const answers: boolean[] = []
     for (const collectionId of request.collectionIds) {
+      const known = this.options.membership?.peek(request, collectionId)
+      if (known !== undefined) {
+        answers.push(known)
+        continue
+      }
       const body = await this.options.transport.get<ZhihuMembershipWire>(membershipUrl(collectionId, request), signal)
-      if (body.is_favorited === true) held.push(collectionId)
+      const held = body.is_favorited === true
+      this.options.membership?.remember(request, collectionId, held)
+      answers.push(held)
     }
-    return { held }
+    return { held: request.collectionIds.filter((_collectionId, index) => answers[index] === true) }
   }
 
   /**

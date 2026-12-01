@@ -2,6 +2,12 @@
 
 Every tag publishes the prebuilt tarball the plugin-market entry installs, at `https://github.com/shijiezhiai/dsh-zhihu/releases/download/v<version>/dsh-zhihu.tgz`; the asset name stays `dsh-zhihu.tgz`, so a version is identified by its URL.
 
+## 1.29.0
+
+### Added
+
+- An answer about whether a collection holds a row stays in memory for `http.membershipTtlMs` (default 10 minutes, `0` asks every time), so reopening the collect menu inside that lifetime asks Zhihu about no collection it already answered. Filing the row into a collection, or taking it out, drops that row's answers.
+
 ## 1.28.0
 
 ### Changed

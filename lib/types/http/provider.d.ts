@@ -6,6 +6,7 @@
  */
 import { type ZhihuCollectRequest, type ZhihuCollectResult, type ZhihuCollection, type ZhihuCollectionsRequest, type ZhihuCommentsPage, type ZhihuCommentsRequest, type ZhihuCreateCollectionRequest, type ZhihuFeedPage, type ZhihuFeedRequest, type ZhihuHeldRequest, type ZhihuHeldResult, type ZhihuProvider, type ZhihuReadRequest, type ZhihuReadResult, type ZhihuRepliesRequest, type ZhihuSearchPage, type ZhihuSearchRequest, type ZhihuVoteRequest, type ZhihuVoteResult } from '../service/index.ts';
 import type { ZhihuContentCache } from './content-cache.ts';
+import type { ZhihuMembershipCache } from './membership-cache.ts';
 import type { ZhihuTransport } from './types.ts';
 /** Construction inputs for {@link ZhihuHttpProvider}. */
 export interface ZhihuHttpProviderOptions {
@@ -25,6 +26,8 @@ export interface ZhihuHttpProviderOptions {
     readonly commentPages: number;
     /** Cache answering a repeated read of one content, when the deployment configured a lifetime. */
     readonly content?: ZhihuContentCache;
+    /** Cache answering a repeated collection-membership question, when the deployment configured a lifetime. */
+    readonly membership?: ZhihuMembershipCache;
 }
 /** The Zhihu HTTP provider, registered into `ctx.zhihu`. */
 export declare class ZhihuHttpProvider implements ZhihuProvider {
