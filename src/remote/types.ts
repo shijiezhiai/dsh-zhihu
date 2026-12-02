@@ -380,6 +380,16 @@ export interface ZhihuSyncDiscussion {
   readonly turns?: readonly ZhihuSyncTurn[]
 }
 
+/** One keyword tab two machines share: the keyword and how its rows were read, never the rows. */
+export interface ZhihuSyncTopic {
+  /** The keyword whose rows that tab lists, which also names the tab. */
+  readonly topic: string
+  /** The order its rows were listed in; absent keeps Zhihu's own relevance order. */
+  readonly sort?: ZhihuFeedSort
+  /** How far back the read reached; absent keeps entries of every age. */
+  readonly timeWindow?: ZhihuFeedTimeWindow
+}
+
 /** The row a page left open and how far into its body the reader got. */
 export interface ZhihuSyncReading {
   /** The row the reader opened. */
@@ -389,14 +399,14 @@ export interface ZhihuSyncReading {
 }
 
 /**
- * The page fields two machines share: the lane on screen, how the lists pack, what each row
- * discusses and what those discussions concluded, how the lanes moved, and which row a reader left
- * open. Loaded rows and search hits stay on the machine that read them.
+ * The page fields two machines share: the lane on screen, the keyword tabs it watches, how the
+ * lists pack, what each row discusses and what those discussions concluded, how the lanes moved,
+ * and which row a reader left open. Loaded rows and search hits stay on the machine that read them.
  */
 export interface ZhihuSyncState {
   /** The lane on screen. */
   readonly tab: ZhihuSyncTab
-  /** Keyword the topic lane reads. */
+  /** Keyword the topic input shows. */
   readonly topic: string
   /** How tightly the lists pack their rows. */
   readonly density: ZhihuSyncDensity
@@ -406,6 +416,10 @@ export interface ZhihuSyncState {
   readonly discussions: Readonly<Record<string, ZhihuSyncDiscussion | string>>
   /** How each row moved in the latest read of its lane, keyed by lane then by row. */
   readonly moves: Readonly<Record<string, Readonly<Record<string, ZhihuSyncMove>>>>
+  /** The keyword tabs both machines watch, oldest first; each carries no rows. */
+  readonly topics?: readonly ZhihuSyncTopic[]
+  /** The keyword tab on screen, when one is; absent before the reader watches any. */
+  readonly activeTopic?: string
   /** The row the reader left open, when one is. */
   readonly reading?: ZhihuSyncReading
 }

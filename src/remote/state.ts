@@ -1,8 +1,9 @@
 /** Reading the page two machines share out of the vault's JSON, with every field checked. */
 import { RemoteError } from '@deepseek-ai/dsh-typert-protocol'
 import type {
-  ZhihuFeedRow, ZhihuSyncDensity, ZhihuSyncDiscussion, ZhihuSyncDocument, ZhihuSyncMove,
-  ZhihuSyncReading, ZhihuSyncState, ZhihuSyncTab, ZhihuSyncTurn,
+  ZhihuFeedRow, ZhihuFeedSort, ZhihuFeedTimeWindow, ZhihuSyncDensity, ZhihuSyncDiscussion,
+  ZhihuSyncDocument, ZhihuSyncMove, ZhihuSyncReading, ZhihuSyncState, ZhihuSyncTab, ZhihuSyncTopic,
+  ZhihuSyncTurn,
 } from './types.ts'
 
 /** Format version this Host writes and reads. */
@@ -15,6 +16,13 @@ const DENSITIES: readonly ZhihuSyncDensity[] = ['compact', 'comfortable']
 const ROW_KINDS: readonly ZhihuFeedRow['kind'][] = ['question', 'answer', 'article']
 
 const TURN_ROLES: readonly ZhihuSyncTurn['role'][] = ['user', 'assistant']
+
+const SORTS: readonly ZhihuFeedSort[] = ['relevance', 'newest', 'top']
+
+const WINDOWS: readonly ZhihuFeedTimeWindow[] = ['day', 'week', 'month', 'year']
+
+/** Keyword tabs one page keeps, so a shared document cannot grow past what the page shows. */
+const SYNC_TOPICS = 8
 
 /**
  * Tell whether a parsed value is a JSON object.
@@ -169,6 +177,31 @@ function readReading(value: unknown): ZhihuSyncReading | undefined {
 }
 
 /**
+ * Read the keyword tabs both machines watch: the keyword and the order it was read in.
+ * @param value - `topics` from the stored document.
+ * @returns the tabs, oldest first and each keyword once, or undefined when the value is not a list.
+ */
+function readTopics(value: unknown): readonly ZhihuSyncTopic[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  const topics: ZhihuSyncTopic[] = []
+  for (const entry of value) {
+    if (topics.length === SYNC_TOPICS) break
+    if (!isRecord(entry)) continue
+    const topic = text(entry.topic)?.trim()
+    if (topic === undefined || topic === '') continue
+    if (topics.some(kept => kept.topic === topic)) continue
+    const sort = SORTS.find(candidate => candidate === entry.sort)
+    const timeWindow = WINDOWS.find(candidate => candidate === entry.timeWindow)
+    topics.push({
+      topic,
+      ...(sort === undefined ? {} : { sort }),
+      ...(timeWindow === undefined ? {} : { timeWindow }),
+    })
+  }
+  return topics
+}
+
+/**
  * Read the fields two machines share.
  * @param value - `state` from the stored document.
  * @returns the state, or undefined when it cannot say which lane and density the page shows.
@@ -179,6 +212,8 @@ export function readSyncState(value: unknown): ZhihuSyncState | undefined {
   const density = DENSITIES.find(candidate => candidate === value.density)
   if (tab === undefined || density === undefined) return undefined
   const reading = readReading(value.reading)
+  const topics = readTopics(value.topics)
+  const activeTopic = text(value.activeTopic)
   return {
     tab,
     density,
@@ -186,6 +221,8 @@ export function readSyncState(value: unknown): ZhihuSyncState | undefined {
     scrollTop: Math.max(0, count(value.scrollTop) ?? 0),
     discussions: readDiscussions(value.discussions) ?? {},
     moves: readMoves(value.moves) ?? {},
+    ...(topics === undefined ? {} : { topics }),
+    ...(activeTopic === undefined || activeTopic === '' ? {} : { activeTopic }),
     ...(reading === undefined ? {} : { reading }),
   }
 }

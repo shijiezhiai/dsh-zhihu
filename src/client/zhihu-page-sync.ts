@@ -3,9 +3,11 @@
  * two copies. Loaded rows and search hits stay on the machine that read them.
  */
 import type {
-  ZhihuSyncDiscussion, ZhihuSyncDocument, ZhihuSyncMove, ZhihuSyncState, ZhihuSyncTurn,
+  ZhihuSyncDiscussion, ZhihuSyncDocument, ZhihuSyncMove, ZhihuSyncState, ZhihuSyncTopic,
+  ZhihuSyncTurn,
 } from '@deepseek-ai/dsh-zhihu-plugin/types'
 import type { ZhihuPageState } from './zhihu-page-store.ts'
+import { zhihuActiveTopic, zhihuTopics } from './zhihu-page-store.ts'
 
 /** Browser key holding the write instant of the copy this machine last read or wrote. */
 const SYNC_MARKER_KEY = 'dsh.zhihu.page.v1.sync'
@@ -30,6 +32,7 @@ export const SYNC_TURN_CHARS = 4_000
 export function zhihuSyncedState(state: ZhihuPageState): ZhihuSyncState {
   const moves: Record<string, Readonly<Record<string, ZhihuSyncMove>>> = {}
   for (const [lane, laneMoves] of Object.entries(state.moves ?? {})) moves[lane] = laneMoves
+  const activeTopic = zhihuActiveTopic(state)
   return {
     tab: state.tab,
     topic: state.topic ?? '',
@@ -37,8 +40,24 @@ export function zhihuSyncedState(state: ZhihuPageState): ZhihuSyncState {
     scrollTop: state.scrollTop,
     discussions: sharedDiscussions(state.discussions ?? {}),
     moves,
+    topics: watchedTopics(state),
+    ...(activeTopic === undefined ? {} : { activeTopic }),
     ...(state.reading === undefined ? {} : { reading: state.reading }),
   }
+}
+
+/**
+ * Collect the keyword tabs one page watches, without the rows they hold: a tab reaches the other
+ * machine as the keyword and the order it was read in, and that machine reads its own rows.
+ * @param state - the page's persisted state.
+ * @returns the tabs, oldest first.
+ */
+function watchedTopics(state: ZhihuPageState): readonly ZhihuSyncTopic[] {
+  return zhihuTopics(state).map(tab => ({
+    topic: tab.topic,
+    ...(tab.sort === undefined ? {} : { sort: tab.sort }),
+    ...(tab.timeWindow === undefined ? {} : { timeWindow: tab.timeWindow }),
+  }))
 }
 
 /**

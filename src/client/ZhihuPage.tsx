@@ -550,6 +550,15 @@ function useTopicLane(face: ZhihuPageFace, active: boolean, useStore: PageSelect
     request(current.topic, { sort: current.sort, timeWindow: current.timeWindow })
   }, [active, current, request])
 
+  // A keyword typed into the box but not submitted is no tab yet, and reads nothing.
+  const tabbed = current !== undefined && (topics ?? []).some(tab => tab.topic === current.topic)
+  useEffect(() => {
+    // A tab carried from another machine names a keyword but holds no rows, so opening it reads it;
+    // a tab that opened with stored rows asks for nothing, as a lane does.
+    if (!tabbed || !active || phase.status !== 'idle') return
+    request(current.topic, { sort: current.sort, timeWindow: current.timeWindow })
+  }, [active, current, phase.status, request, tabbed])
+
   const page = useMemo<FeedPage>(() => {
     if (phase.status === 'failed') return { status: 'failed', rows: lane.rows, failure: phase.failure }
     if (phase.status !== 'ready') return { status: phase.status, rows: [] }

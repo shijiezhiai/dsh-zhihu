@@ -736,10 +736,28 @@ export function createZhihuPageStore(): ZhihuPageStore {
       adopted: (draft, state) => {
         draft.tab = state.tab
         draft.topic = state.topic
+        // The keyword tabs are shared, so a tab another machine opened shows up here with no rows
+        // until this machine reads it; a keyword this machine already read keeps the rows it has.
+        if (state.topics !== undefined) {
+          const known = zhihuTopics(draft)
+          draft.topics = state.topics.map((tab) => {
+            const lane = known.find(kept => kept.topic === tab.topic)?.lane ?? emptyLane()
+            return {
+              topic: tab.topic,
+              ...(tab.sort === undefined ? {} : { sort: tab.sort }),
+              ...(tab.timeWindow === undefined ? {} : { timeWindow: tab.timeWindow }),
+              lane,
+            }
+          })
+          delete draft.feeds.topic
+          delete draft.topicSort
+          delete draft.topicWindow
+        }
         // Only a keyword this machine watches can be the one on screen; another machine's keyword
         // stays in the input until the reader submits it.
-        if (draft.topics !== undefined && draft.topics.some(tab => tab.topic === state.topic)) {
-          draft.activeTopic = state.topic
+        const wanted = state.activeTopic ?? state.topic
+        if (draft.topics !== undefined && draft.topics.some(tab => tab.topic === wanted)) {
+          draft.activeTopic = wanted
         }
         draft.density = state.density
         draft.scrollTop = state.scrollTop

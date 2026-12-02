@@ -2,6 +2,12 @@
 
 Every tag publishes the prebuilt tarball the plugin-market entry installs, at `https://github.com/shijiezhiai/dsh-zhihu/releases/download/v<version>/dsh-zhihu.tgz`; the asset name stays `dsh-zhihu.tgz`, so a version is identified by its URL.
 
+## 1.30.0
+
+### Added
+
+- The keyword tabs travel through the shared page with the rest of the reading state: which keywords are watched, each tab's order and window, and the tab on screen. The rows behind each tab stay on the machine that read them, so a tab that arrives from another machine opens empty and reads its first page when the reader opens it, and a tab closed there closes here.
+
 ## 1.29.0
 
 ### Added
