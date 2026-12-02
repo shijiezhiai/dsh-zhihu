@@ -86,6 +86,96 @@ function sharedDiscussions(
   return shared
 }
 
+/** Tell whether two shared values say the same thing; the merge decides field by field. */
+function sameShared(left: unknown, right: unknown): boolean {
+  return JSON.stringify(left) === JSON.stringify(right)
+}
+
+/**
+ * Tell whether this page's value for one field wins over the copy the vault holds: a field this
+ * page changed since both machines last agreed wins, and so does one it holds with no copy yet.
+ * @param ours - the value this page holds, or undefined when it holds none.
+ * @param agreed - the value the copy both machines last agreed on held.
+ * @param settled - true when that copy exists to compare against.
+ * @returns true when the merged page keeps this page's value.
+ */
+function oursWins(ours: unknown, agreed: unknown, settled: boolean): boolean {
+  if (!settled) return ours !== undefined
+  return !sameShared(ours, agreed)
+}
+
+/**
+ * Merge the page this machine holds into the copy the vault holds, field by field, so a change made
+ * on either machine since the two last agreed survives the other machine's write. Discussions and
+ * each lane's moves merge entry by entry; a scalar keeps this page's value when this page changed
+ * it, and the vault's otherwise.
+ * @param base - the copy both machines last agreed on, or undefined when they agreed on none.
+ * @param ours - the fields this page holds.
+ * @param theirs - the fields the vault holds now.
+ * @returns the fields both machines keep.
+ */
+export function zhihuMergedState(
+  base: ZhihuSyncState | undefined,
+  ours: ZhihuSyncState,
+  theirs: ZhihuSyncState,
+): ZhihuSyncState {
+  const settled = base !== undefined
+  const kept = <T>(our: T, their: T, agreed: T | undefined): T =>
+    (oursWins(our, agreed, settled) ? our : their)
+
+  const agreedDiscussions = base?.discussions ?? {}
+  const discussions: Record<string, ZhihuSyncDiscussion | string> = {}
+  for (const key of new Set([...Object.keys(ours.discussions), ...Object.keys(theirs.discussions)])) {
+    const chosen = kept(ours.discussions[key], theirs.discussions[key], agreedDiscussions[key])
+    if (chosen !== undefined) discussions[key] = chosen
+  }
+
+  // One lane's moves are one snapshot of the read that produced them, so the lane is the entry.
+  const agreedMoves = base?.moves ?? {}
+  const moves: Record<string, Readonly<Record<string, ZhihuSyncMove>>> = {}
+  for (const lane of new Set([...Object.keys(ours.moves), ...Object.keys(theirs.moves)])) {
+    const chosen = kept(ours.moves[lane], theirs.moves[lane], agreedMoves[lane])
+    if (chosen !== undefined) moves[lane] = chosen
+  }
+
+  const ourTopics = ours.topics ?? []
+  const theirTopics = theirs.topics ?? []
+  const agreedTopics = new Map((base?.topics ?? []).map(tab => [tab.topic, tab]))
+  const byTopic = new Map(theirTopics.map(tab => [tab.topic, tab]))
+  const topics: ZhihuSyncTopic[] = []
+  for (const tab of ourTopics) {
+    const chosen = kept(tab, byTopic.get(tab.topic), agreedTopics.get(tab.topic))
+    if (chosen !== undefined) topics.push(chosen)
+  }
+  // A tab the other machine opened joins after the tab that precedes it there; a tab this page
+  // closed stays closed.
+  for (const tab of theirTopics) {
+    if (ourTopics.some(known => known.topic === tab.topic)) continue
+    if (settled && agreedTopics.has(tab.topic)) continue
+    let at = 0
+    for (const earlier of theirTopics) {
+      if (earlier.topic === tab.topic) break
+      const index = topics.findIndex(known => known.topic === earlier.topic)
+      if (index >= 0) at = index + 1
+    }
+    topics.splice(at, 0, tab)
+  }
+
+  const activeTopic = kept(ours.activeTopic, theirs.activeTopic, base?.activeTopic)
+  const reading = kept(ours.reading, theirs.reading, base?.reading)
+  return {
+    tab: kept(ours.tab, theirs.tab, base?.tab),
+    topic: kept(ours.topic, theirs.topic, base?.topic),
+    density: kept(ours.density, theirs.density, base?.density),
+    scrollTop: kept(ours.scrollTop, theirs.scrollTop, base?.scrollTop),
+    discussions,
+    moves,
+    topics,
+    ...(activeTopic === undefined ? {} : { activeTopic }),
+    ...(reading === undefined ? {} : { reading }),
+  }
+}
+
 /**
  * Write a shared state as JSON.
  * @param state - fields two machines share.

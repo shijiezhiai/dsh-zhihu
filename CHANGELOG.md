@@ -2,6 +2,12 @@
 
 Every tag publishes the prebuilt tarball the plugin-market entry installs, at `https://github.com/shijiezhiai/dsh-zhihu/releases/download/v<version>/dsh-zhihu.tgz`; the asset name stays `dsh-zhihu.tgz`, so a version is identified by its URL.
 
+## 1.31.0
+
+### Changed
+
+- Writing the shared page merges this page's change into the copy the file already holds instead of replacing it whole: a discussion, a lane's rows and a keyword tab each merge on their own, so a change another machine made in between survives unless this page changed that same item since the two last agreed. The file format is unchanged.
+
 ## 1.30.0
 
 ### Added

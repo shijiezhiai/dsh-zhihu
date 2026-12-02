@@ -17,6 +17,17 @@ export declare const SYNC_TURN_CHARS = 4000;
  */
 export declare function zhihuSyncedState(state: ZhihuPageState): ZhihuSyncState;
 /**
+ * Merge the page this machine holds into the copy the vault holds, field by field, so a change made
+ * on either machine since the two last agreed survives the other machine's write. Discussions and
+ * each lane's moves merge entry by entry; a scalar keeps this page's value when this page changed
+ * it, and the vault's otherwise.
+ * @param base - the copy both machines last agreed on, or undefined when they agreed on none.
+ * @param ours - the fields this page holds.
+ * @param theirs - the fields the vault holds now.
+ * @returns the fields both machines keep.
+ */
+export declare function zhihuMergedState(base: ZhihuSyncState | undefined, ours: ZhihuSyncState, theirs: ZhihuSyncState): ZhihuSyncState;
+/**
  * Write a shared state as JSON.
  * @param state - fields two machines share.
  * @returns the JSON the vault holds.

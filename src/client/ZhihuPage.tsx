@@ -11,7 +11,8 @@ import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { PropsLocale, PropsRenderSlots, PropsRuntime, PropsStore } from '@deepseek-ai/dsh-client-ui-slots'
 import type {
   ZhihuCollectQuery, ZhihuCommentsSlice, ZhihuExportDiscussion, ZhihuExportExcerpt, ZhihuFeedRow,
-  ZhihuFeedSort, ZhihuFeedTimeWindow, ZhihuHeldQuery, ZhihuSyncReadResult, ZhihuVoteQuery,
+  ZhihuFeedSort, ZhihuFeedTimeWindow, ZhihuHeldQuery, ZhihuSyncReadResult, ZhihuSyncState,
+  ZhihuVoteQuery,
 } from '@deepseek-ai/dsh-zhihu-plugin/types'
 import type { ZhihuKey } from './locales.ts'
 import { readableBody } from './zhihu-ask.ts'
@@ -51,6 +52,7 @@ import {
   zhihuSyncIsNewer,
   zhihuSyncJson,
   zhihuSyncedState,
+  zhihuMergedState,
 } from './zhihu-page-sync.ts'
 import {
   zhihuCarriedTurns,
@@ -792,6 +794,9 @@ export function ZhihuPage(
   const [hydrated, setHydrated] = useState(false)
   /** The shared state the vault already holds, or undefined while this page has written none. */
   const lastSynced = useRef<string | undefined>(undefined)
+  // The shared fields this page and the vault last agreed on, so a write can tell which fields this
+  // page changed and keep the rest of what the other machine wrote.
+  const agreed = useRef<ZhihuSyncState | undefined>(undefined)
 
   /** Persist how far into the open body the reader got, coalescing a burst of scroll events into one write. */
   const saveBodyOffset = useCallback(() => {
@@ -897,6 +902,7 @@ export function ZhihuPage(
     /** Take over the stored page, then let this one write. */
     const adopt = (result: ZhihuPageOutcome<ZhihuSyncReadResult>): void => {
       const document = result.ok ? result.value.document : undefined
+      if (document !== undefined) agreed.current = document.state
       if (document !== undefined && zhihuSyncIsNewer(document, readSyncMarker())) {
         writeSyncMarker(document.savedAt)
         lastSynced.current = zhihuSyncJson(document.state)
@@ -914,18 +920,29 @@ export function ZhihuPage(
   }, [actions, face])
 
   // Every change of the shared fields reaches the vault after a pause, so one scroll writes once.
+  // The vault is read first: a field the other machine changed since the two last agreed survives
+  // this write, instead of being replaced by the copy this page happened to hold.
   useEffect(() => {
     if (!hydrated) return
     const json = zhihuSyncJson(synced)
     if (json === lastSynced.current) return
-    const savedAt = new Date().toISOString()
     const timer = setTimeout(() => {
-      void face.saveState(zhihuSyncDocument(synced, savedAt)).then((result) => {
-        if (!result.ok || !result.value.saved) return
-        lastSynced.current = json
-        writeSyncMarker(savedAt)
+      void face.state().then((read) => {
+        const stored = read.ok ? read.value.document?.state : undefined
+        const merged = stored === undefined ? synced : zhihuMergedState(agreed.current, synced, stored)
+        const savedAt = new Date().toISOString()
+        return face.saveState(zhihuSyncDocument(merged, savedAt)).then((result) => {
+          if (!result.ok || !result.value.saved) return
+          // This page keeps what it shows; the fields it did not change live on in the vault, and
+          // every later write merges against them again.
+          agreed.current = synced
+          lastSynced.current = zhihuSyncJson(merged)
+          writeSyncMarker(savedAt)
+        }, () => {
+          // A write this Client cannot describe leaves the next change to try again.
+        })
       }, () => {
-        // A write this Client cannot describe leaves the next change to try again.
+        // A read this Client cannot describe leaves the next change to try again.
       })
     }, SYNC_PUSH_DELAY)
     return () => { clearTimeout(timer) }
