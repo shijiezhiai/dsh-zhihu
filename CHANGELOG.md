@@ -2,6 +2,19 @@
 
 Every tag publishes the prebuilt tarball the plugin-market entry installs, at `https://github.com/shijiezhiai/dsh-zhihu/releases/download/v<version>/dsh-zhihu.tgz`; the asset name stays `dsh-zhihu.tgz`, so a version is identified by its URL.
 
+## 1.32.1
+
+### Fixed
+
+- A sign-in the stored cookie no longer satisfies is reported as one: Zhihu's risk control answers the feed, comment, search and collection endpoints with its login code and a `need_login` flag, and that flag now decides the failure, so the panel asks for a fresh cookie with `dsh credentials set zhihu` instead of saying the request was refused. The paywall, which carries the same code without the flag, still reads as refused.
+- A column post whose body is refused keeps its excerpt but names the refusal beside it and offers a retry, in the page and in the panel, so a refused body no longer passes for the excerpt being all there is.
+
+## 1.32.0
+
+### Added
+
+- A body that links to another Zhihu item opens that item where the reader is reading, in the page and in the panel, instead of sending the browser to it: the row the link addresses is read with the link's own words as its title, so a column post it points at reads in place too. A link that leaves Zhihu, and any click with a modifier key held, still opens a tab, and nothing changes when the row cannot be read — the reader stays where they were.
+
 ## 1.31.0
 
 ### Changed

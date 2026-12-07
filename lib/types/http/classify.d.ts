@@ -21,6 +21,10 @@ export declare function zhihuErrorCode(kind: ZhihuFailureKind): ZhihuErrorCode;
 /**
  * Classify one failed response. The body's API error code wins over the HTTP status, and the status
  * is used only when the body carries no recognized code.
+ *
+ * The paywall code carries two different answers: a refused resource, and a sign-in demand raised
+ * for a cookie whose ticket Zhihu no longer holds. Only the demand sets `need_login`, so the
+ * single code splits on that flag instead of reaching the reader as a refusal.
  * @param status - HTTP status of the response.
  * @param error - the parsed `error` member, when the body carried one.
  * @returns the failure group.

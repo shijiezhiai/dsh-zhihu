@@ -876,9 +876,10 @@ export function ZhihuPage(
         setOpened({ status: 'ready', row, item: result.value })
         return
       }
-      // An article body is located by title; a miss still leaves its excerpt worth reading.
+      // An article body is located by title; a miss still leaves its excerpt worth reading, and the
+      // refusal beside it says what went wrong.
       setOpened(row.kind === 'article'
-        ? { status: 'linked', row }
+        ? { status: 'linked', row, failure: result.failure }
         : { status: 'failed', row, failure: result.failure })
     })
   }, [actions, face])
@@ -1389,6 +1390,7 @@ export function ZhihuPage(
                 state={opened}
                 t={t}
                 onRetry={() => { read(opened.row) }}
+                onOpenLink={read}
                 onComments={loadComments}
                 onReplies={loadReplies}
                 onVote={castVote}

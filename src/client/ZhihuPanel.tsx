@@ -84,6 +84,7 @@ export function ZhihuPanel({
             state={detail}
             t={t}
             onRetry={() => { read(tab.id, detail.row, tab.signal) }}
+            onOpenLink={(row) => { read(tab.id, row, tab.signal) }}
             onAsk={() => { void ask(detail.row, detail.status === 'ready' ? detail.item : undefined) }}
             onComments={comments}
             onReplies={replies}

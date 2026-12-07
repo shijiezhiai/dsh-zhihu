@@ -28,7 +28,7 @@ export type ZhihuPanelDetail =
   | { readonly status: 'loading'; readonly row: ZhihuFeedRow }
   | { readonly status: 'ready'; readonly row: ZhihuFeedRow; readonly item: ZhihuReadItem }
   | { readonly status: 'failed'; readonly row: ZhihuFeedRow; readonly failure: RemoteFailure }
-  | { readonly status: 'linked'; readonly row: ZhihuFeedRow }
+  | { readonly status: 'linked'; readonly row: ZhihuFeedRow; readonly failure?: RemoteFailure }
 
 /** One tab's panel state: its selected segment, the feed of each segment, and the row it has open. */
 export interface ZhihuPanelTabState {
@@ -94,8 +94,9 @@ export type ZhihuPanelActions = {
    * @param draft - the current state.
    * @param tabId - the tab listing the row.
    * @param row - the row being opened.
+   * @param failure - the refusal that left only the excerpt, when there was one.
    */
-  linked(draft: ZhihuPanelState, tabId: TabId, row: ZhihuFeedRow): void
+  linked(draft: ZhihuPanelState, tabId: TabId, row: ZhihuFeedRow, failure?: RemoteFailure): void
   /**
    * Record a refused read.
    * @param draft - the current state.
@@ -159,8 +160,8 @@ export function createZhihuPanelStore(): EngineStoreHandle<ZhihuPanelState, Zhih
       opened(draft, tabId, row, item) {
         bucket(draft, tabId).detail = { status: 'ready', row, item }
       },
-      linked(draft, tabId, row) {
-        bucket(draft, tabId).detail = { status: 'linked', row }
+      linked(draft, tabId, row, failure?: RemoteFailure) {
+        bucket(draft, tabId).detail = { status: 'linked', row, ...(failure === undefined ? {} : { failure }) }
       },
       openFailed(draft, tabId, row, failure) {
         bucket(draft, tabId).detail = { status: 'failed', row, failure }

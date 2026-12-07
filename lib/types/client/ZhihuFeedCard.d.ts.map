@@ -1,0 +1,1 @@
+{"version":3,"file":"ZhihuFeedCard.d.ts","sourceRoot":"","sources":["../../../src/client/ZhihuFeedCard.tsx"],"names":[],"mappings":"AAEA,OAAO,KAAK,EAAE,WAAW,EAAE,MAAM,kCAAkC,CAAA;AACnE,OAAO,KAAK,EAAE,iBAAiB,EAAE,MAAM,wCAAwC,CAAA;AAK/E,KAAK,kBAAkB,GAAG,iBAAiB,GAAG,WAAW,CAAC,OAAO,CAAC,CAAA;AAElE;;;;;GAKG;AACH,wBAAgB,aAAa,CAAC,KAAK,EAAE,kBAAkB,+BAOtD"}

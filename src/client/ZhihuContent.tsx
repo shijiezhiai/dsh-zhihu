@@ -2,7 +2,7 @@
 // one opened row. The right Sidebar tab and the full page render the same
 // markup, so a row reads the same wherever it is opened.
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import type { KeyboardEvent, ReactNode } from 'react'
+import type { KeyboardEvent, MouseEvent, ReactNode } from 'react'
 import { Button, Input, MarkdownText, Menu, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { MarkdownLabels } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { RemoteFailure } from '@deepseek-ai/dsh-api-remotes/client'
@@ -16,6 +16,7 @@ import type {
 import type { ZhihuPageOutcome } from './zhihu-page-face.ts'
 import { zhihuPanelFailureLine } from './zhihu-panel-failure.ts'
 import type { ZhihuPageDensity, ZhihuRankMove } from './zhihu-page-store.ts'
+import { zhihuLinkRow } from './zhihu-link.ts'
 import { zhihuRowKey } from './zhihu-row-key.ts'
 import css from './ZhihuContent.module.css'
 
@@ -26,22 +27,30 @@ export type ZhihuTranslate = PropsLocale<'zhihu'>['t']
  * One row opened for reading: the request, its content, or its refusal.
  *
  * The linked state is a row Zhihu serves no body for, such as an article: the
- * surface shows its title and excerpt and offers the original link instead.
+ * surface shows its title and excerpt and offers the original link instead. A
+ * refused article carries the refusal, so the excerpt does not pass for the
+ * reason the body is missing.
  */
 export type ZhihuOpenedRow<R extends ZhihuFeedRow = ZhihuFeedRow> =
   | { readonly status: 'loading'; readonly row: R }
   | { readonly status: 'ready'; readonly row: R; readonly item: ZhihuReadItem }
   | { readonly status: 'failed'; readonly row: R; readonly failure: RemoteFailure }
-  | { readonly status: 'linked'; readonly row: R }
+  | { readonly status: 'linked'; readonly row: R; readonly failure?: RemoteFailure }
 
 /**
  * Render one body as Markdown. The provider converts Zhihu's HTML before the body reaches a
- * client, so this surface never parses HTML itself.
+ * client, so this surface never parses HTML itself. A body citing another answer or article is
+ * common, so a link to Zhihu's own content opens in the surface showing the body.
  * @param props.text - GitHub-flavored Markdown body of the opened row.
  * @param props.t - copy of the Zhihu namespace.
+ * @param props.onOpenLink - opens the row a link inside the body addresses.
  * @returns the formatted body.
  */
-function ZhihuBody({ text, t }: { readonly text: string; readonly t: ZhihuTranslate }): ReactNode {
+function ZhihuBody({ text, t, onOpenLink }: {
+  readonly text: string
+  readonly t: ZhihuTranslate
+  readonly onOpenLink: (row: ZhihuFeedRow) => void
+}): ReactNode {
   const copyLabel = t('markdown.copy')
   const copiedLabel = t('markdown.copied')
   const codeLabel = t('markdown.code')
@@ -51,7 +60,33 @@ function ZhihuBody({ text, t }: { readonly text: string; readonly t: ZhihuTransl
   const labels = useMemo<MarkdownLabels>(() => ({
     code: { copyLabel, copiedLabel, toolbarLabels: { codeLabel, wrapLabel, unwrapLabel } }, footnotes,
   }), [copyLabel, copiedLabel, footnotes, codeLabel, wrapLabel, unwrapLabel])
-  return <MarkdownText text={text} labels={labels} omitHtml />
+  return (
+    <div onClickCapture={(event) => { openLinkedRow(event, onOpenLink) }}>
+      <MarkdownText text={text} labels={labels} omitHtml />
+    </div>
+  )
+}
+
+/**
+ * Take a click on a link inside a body to the content it names.
+ *
+ * The click is caught on the body's container because the anchor's own text is part of the row: a
+ * link to an article is titled by its anchor text, and the body is located by that title. Only a
+ * plain click is taken; a modified one keeps the new browser tab the reader asked for.
+ * @param event - the click caught before it reaches the anchor.
+ * @param open - opens the row the clicked link addresses.
+ */
+function openLinkedRow(event: MouseEvent<HTMLDivElement>, open: (row: ZhihuFeedRow) => void): void {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  const target = event.target
+  /* v8 ignore next -- browser mouse events delivered through React target an Element. */
+  if (!(target instanceof Element)) return
+  const anchor = target.closest('a')
+  if (anchor === null) return
+  const row = zhihuLinkRow(anchor.href, anchor.textContent)
+  if (row === undefined) return
+  event.preventDefault()
+  open(row)
 }
 
 /**
@@ -761,6 +796,7 @@ function ZhihuCollect({ kind, id, t, collections, held, collect, create }: {
  * @param props.state - the open row, its content, or its refusal.
  * @param props.t - copy of the Zhihu namespace.
  * @param props.onRetry - called when the reader retries a refused read.
+ * @param props.onOpenLink - opens a row a link inside the body addresses, so a body citing another row reads in place.
  * @param props.onAsk - drafts a conversation about this row; omitted where the seat has no Workspace.
  * @param props.onComments - reads the row's thread; omitted where the seat has no comment lane.
  * @param props.onReplies - reads a comment's replies; omitted where the seat has no reply lane.
@@ -772,12 +808,13 @@ function ZhihuCollect({ kind, id, t, collections, held, collect, create }: {
  * @returns the opened row.
  */
 export function ZhihuOpenedContent<R extends ZhihuFeedRow>({
-  state, t, onRetry, onAsk, onComments, onReplies, onVote, onCollections, onHeld, onCollect,
+  state, t, onRetry, onOpenLink, onAsk, onComments, onReplies, onVote, onCollections, onHeld, onCollect,
   onCreateCollection,
 }: {
   readonly state: ZhihuOpenedRow<R>
   readonly t: ZhihuTranslate
   readonly onRetry: () => void
+  readonly onOpenLink: (row: ZhihuFeedRow) => void
   readonly onAsk?: () => void
   readonly onComments?: (row: ZhihuFeedRow, slice: ZhihuCommentsSlice) => Promise<ZhihuPageOutcome<ZhihuCommentsResult>>
   readonly onReplies?: (commentId: string, slice: ZhihuCommentsSlice) => Promise<ZhihuPageOutcome<ZhihuCommentsResult>>
@@ -805,6 +842,12 @@ export function ZhihuOpenedContent<R extends ZhihuFeedRow>({
         <>
           <p className={css.paragraph}>{state.row.excerpt}</p>
           <p className={css.state}>{t('read.noBody')}</p>
+          {state.failure !== undefined && (
+            <div className={css.failure}>
+              <p className={css.state}>{zhihuPanelFailureLine(t, state.failure)}</p>
+              <Button variant="outline" size="sm" onClick={onRetry}>{t('panel.retry')}</Button>
+            </div>
+          )}
         </>
       )}
       {state.status === 'failed' && (
@@ -817,7 +860,7 @@ export function ZhihuOpenedContent<R extends ZhihuFeedRow>({
         <p className={css.state}>{t('read.bodyEmpty')}</p>
       )}
       {state.status === 'ready' && state.item.contentMarkdown.trim() !== '' && (
-        <ZhihuBody text={state.item.contentMarkdown} t={t} />
+        <ZhihuBody text={state.item.contentMarkdown} t={t} onOpenLink={onOpenLink} />
       )}
       {state.status === 'ready' && state.item.contentTruncated && (
         <p className={css.state}>{t('read.truncated')}</p>

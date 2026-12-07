@@ -10,7 +10,9 @@ export type ZhihuTranslate = PropsLocale<'zhihu'>['t'];
  * One row opened for reading: the request, its content, or its refusal.
  *
  * The linked state is a row Zhihu serves no body for, such as an article: the
- * surface shows its title and excerpt and offers the original link instead.
+ * surface shows its title and excerpt and offers the original link instead. A
+ * refused article carries the refusal, so the excerpt does not pass for the
+ * reason the body is missing.
  */
 export type ZhihuOpenedRow<R extends ZhihuFeedRow = ZhihuFeedRow> = {
     readonly status: 'loading';
@@ -26,6 +28,7 @@ export type ZhihuOpenedRow<R extends ZhihuFeedRow = ZhihuFeedRow> = {
 } | {
     readonly status: 'linked';
     readonly row: R;
+    readonly failure?: RemoteFailure;
 };
 /**
  * Render the rows of one feed page.
@@ -87,6 +90,7 @@ export declare function ZhihuReplies({ comment, t, load }: {
  * @param props.state - the open row, its content, or its refusal.
  * @param props.t - copy of the Zhihu namespace.
  * @param props.onRetry - called when the reader retries a refused read.
+ * @param props.onOpenLink - opens a row a link inside the body addresses, so a body citing another row reads in place.
  * @param props.onAsk - drafts a conversation about this row; omitted where the seat has no Workspace.
  * @param props.onComments - reads the row's thread; omitted where the seat has no comment lane.
  * @param props.onReplies - reads a comment's replies; omitted where the seat has no reply lane.
@@ -97,10 +101,11 @@ export declare function ZhihuReplies({ comment, t, load }: {
  * @param props.onCreateCollection - creates a collection of the reader's account; omitted where the seat cannot write.
  * @returns the opened row.
  */
-export declare function ZhihuOpenedContent<R extends ZhihuFeedRow>({ state, t, onRetry, onAsk, onComments, onReplies, onVote, onCollections, onHeld, onCollect, onCreateCollection, }: {
+export declare function ZhihuOpenedContent<R extends ZhihuFeedRow>({ state, t, onRetry, onOpenLink, onAsk, onComments, onReplies, onVote, onCollections, onHeld, onCollect, onCreateCollection, }: {
     readonly state: ZhihuOpenedRow<R>;
     readonly t: ZhihuTranslate;
     readonly onRetry: () => void;
+    readonly onOpenLink: (row: ZhihuFeedRow) => void;
     readonly onAsk?: () => void;
     readonly onComments?: (row: ZhihuFeedRow, slice: ZhihuCommentsSlice) => Promise<ZhihuPageOutcome<ZhihuCommentsResult>>;
     readonly onReplies?: (commentId: string, slice: ZhihuCommentsSlice) => Promise<ZhihuPageOutcome<ZhihuCommentsResult>>;

@@ -56,6 +56,10 @@ export interface ZhihuWireError {
   readonly name?: string
   /** Human-readable message; safe to surface, never contains the cookie. */
   readonly message?: string
+  /** True when the answer asks the caller to sign in rather than reporting a refused resource. */
+  readonly need_login?: boolean
+  /** Where that answer sends the caller; present only when it asks for a sign-in. */
+  readonly redirect?: string
 }
 
 /** The reader's own account, as `/api/v4/me` reports it. */

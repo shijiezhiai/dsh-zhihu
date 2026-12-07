@@ -202,7 +202,7 @@ export function zhihuPanelFace(
           if (signal.aborted || readings.get(tabId) !== reading) return
           if (!result.ok) {
             // An article body is located by title; a miss still leaves its excerpt worth reading.
-            if (row.kind === 'article') actions.linked(tabId, row)
+            if (row.kind === 'article') actions.linked(tabId, row, result.error)
             else actions.openFailed(tabId, row, result.error)
             return
           }

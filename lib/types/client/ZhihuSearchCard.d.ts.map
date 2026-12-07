@@ -1,0 +1,1 @@
+{"version":3,"file":"ZhihuSearchCard.d.ts","sourceRoot":"","sources":["../../../src/client/ZhihuSearchCard.tsx"],"names":[],"mappings":"AAEA,OAAO,KAAK,EAAE,WAAW,EAAE,MAAM,kCAAkC,CAAA;AACnE,OAAO,KAAK,EAAE,iBAAiB,EAAE,MAAM,wCAAwC,CAAA;AAK/E,KAAK,oBAAoB,GAAG,iBAAiB,GAAG,WAAW,CAAC,OAAO,CAAC,CAAA;AAEpE;;;;;GAKG;AACH,wBAAgB,eAAe,CAAC,KAAK,EAAE,oBAAoB,+BAO1D"}
